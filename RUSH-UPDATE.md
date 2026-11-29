@@ -58,3 +58,12 @@ Two generator fixes surfaced by high-speed bot runs:
 - **The first wall after each warp always allows a full flip.** During the warp the player can be on either surface; the generator no longer assumes the previous safe side.
 
 Bot checks: 15 orb-collecting runs (from the start, from 75, 115, and 240 points, up to about 185 BPM) had no obstacle deaths. Bots that ignore orbs are crushed in stage 1.
+
+## Daily challenge
+
+- **Play daily** on the title screen starts that day's course. Daily #1 is 29 November 2026; the number advances at the player's local midnight.
+- **Same course for everyone.** The obstacle generator is seeded from the day number, and reseeded from the day plus stage number at every warp, so each world's sequence is identical no matter when a player reaches it (orbs add score, so arrival times differ). Spacing still follows each player's tempo.
+- **Unlimited tries;** the best score of the day is stored separately from the normal best (`flipside_rush_daily_v1`). Daily runs count toward goals.
+- **Share** uses the phone's share sheet, falls back to copying to the clipboard, and otherwise shows the text in a panel to copy by hand.
+
+Checks: two bots with different orb habits saw identical obstacles in every stage (120 of 120 across stages 1-4); menu, play, game over, share, and return to menu passed on desktop and an emulated phone with no errors.

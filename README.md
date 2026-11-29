@@ -15,6 +15,16 @@ A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, 
 - **P**, **Escape**, or the **Pause** button pauses and resumes. Switching away pauses automatically.
 - **Settings** offers separate music/effect volume and reduced motion. **Goals** unlocks optional trails.
 - A safe tutorial runs the first time you play. Skip it or replay it from Settings.
+- **Daily challenge:** tap **Play daily** on the title screen. Everyone gets the same course on the same date (resets at your local midnight). Play as often as you like; your best of the day is saved, and **Share** sends a result like:
+
+  ```
+  Flipside Rush Daily #12
+  🟦🟪🟩⬛
+  87 pts · Stage 3
+  https://netpunk80-create.github.io/flipside-rush/
+  ```
+
+  Squares show the worlds reached: blue Neon Grid, purple Crystal Cave, green Deep Sea, orange Haunted Mansion.
 
 ## Worlds
 

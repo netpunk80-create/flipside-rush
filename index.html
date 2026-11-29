@@ -33,6 +33,13 @@
   .panel small{color:#8fa8be;font-size:12px}.panel footer{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
   .goal{padding:14px 0;border-top:1px solid #92b0c322}.goal strong{display:block;margin-bottom:5px}.goal small{display:block;line-height:1.5}.goal button{padding:7px 12px;min-height:34px;margin-top:10px}
   #lesson{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;width:min(430px,94vw);padding:16px 20px;background:#0d1729ed;border:1px solid #90edfa55;border-radius:15px;text-align:center;color:#e8faff;font:600 16px system-ui,sans-serif;box-shadow:0 12px 35px #0005}
+  #daily{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;width:min(420px,94vw);padding:12px 14px;background:#0d1729f0;border:1px solid #ffd76666;border-radius:15px;text-align:center;color:#fff3cf;font:700 16px system-ui,sans-serif;box-shadow:0 12px 35px #0006;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+  #daily[hidden]{display:none}
+  #daily .info{flex:1 1 100%}
+  #daily small{display:block;color:#d8c99c;font:500 13px system-ui,sans-serif;margin-top:3px}
+  #daily button{min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid #ffd76688;background:#2a2410;color:#ffe9a6;font:700 15px system-ui,sans-serif;cursor:pointer}
+  #daily button.primary{background:#ffd23f;color:#1a1405;border-color:#ffd23f}
+  #share-box{width:100%;box-sizing:border-box;font:15px/1.4 system-ui,sans-serif;padding:10px;border-radius:10px;background:#0b1220;color:#e8faff;border:1px solid #a8d6ed44;resize:none}
   #lesson small{display:block;color:#a3bacb;font:13px system-ui,sans-serif;line-height:1.4;margin-top:6px}
   #lesson button{margin-top:12px;background:transparent;border:0;color:#adc8d6;text-decoration:underline;padding:5px 10px}
   #notice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:5;max-width:90vw;border:1px solid #aff4d655;border-radius:12px;background:#122a28ed;color:#d3ffec;padding:12px 18px;text-align:center;font:600 13px system-ui,sans-serif;pointer-events:none}
@@ -65,6 +72,11 @@
   <footer><button id="trail-default">Use original trail</button><button id="goals-close" class="primary">Done</button></footer>
 </div></section>
 <aside id="lesson" aria-live="polite" hidden><div id="lesson-title"></div><small id="lesson-copy"></small><button id="tutorial-skip">Skip tutorial</button></aside>
+<aside id="daily" aria-live="polite" hidden><div class="info"><span id="daily-title">Daily challenge</span><small id="daily-sub"></small></div><button id="daily-menu" hidden>Menu</button><button id="daily-share" hidden>Share</button><button id="daily-play" class="primary">Play daily</button></aside>
+<section id="share-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden><div class="panel">
+  <h1 id="share-title">Share your score</h1><p>Copy this and send it to a friend.</p><textarea id="share-box" readonly rows="5"></textarea>
+  <footer><button id="share-copy">Copy</button><button id="share-close" class="primary">Done</button></footer>
+</div></section>
 <div id="notice" role="status" hidden></div>
 <script>
 (() => {
@@ -162,6 +174,20 @@ let lessonComplete = readStore('flipside_rush_tutorial_v1', false) === true;
 let paused = false, openDialog = '', previousFocus = null, retryQueued = false, deathHit = null, practice = false;
 let tutorial = null, runStats, currents = [], patternQueue = [], patternName = '', dryWalls = 0, generated = 0;
 let freshSide = false; // after a warp the player may be on either surface
+// ----- Daily challenge: same course for everyone on the same local date -----
+const DAILY_EPOCH = Date.UTC(2026, 10, 29);                 // Daily #1
+const GAME_URL = 'https://netpunk80-create.github.io/flipside-rush/';
+const WORLD_EMOJI = { neon: '\u{1F7E6}', cave: '\u{1F7EA}', sea: '\u{1F7E9}', mansion: '\u{1F7E7}' };
+const dailyNumber = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAILY_EPOCH) / 86400000) + 1;
+// Reseeded at every stage so the course stays identical even though players reach each stage at different moments.
+function dailySeed(n, st) { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(st + 0x27d4eb2f, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) || 1; }
+let daily = false, dailyN = dailyNumber(), dailyRec = readStore('flipside_rush_daily_v1', {});
+function dailyToday() { const n = dailyNumber(); if (dailyRec.n !== n) dailyRec = { n, best: 0, stage: 1, tries: 0 }; return dailyRec; }
+function shareText() {
+  const r = dailyToday(), st = r.stage || 1;
+  let row = ''; for (let k = 1; k <= Math.max(4, st); k++) row += k <= st ? WORLD_EMOJI[worldOf(k)] : '\u2B1B';
+  return `Flipside Rush Daily #${r.n}\n${row}\n${r.best} pts \u00b7 Stage ${stageLabel(st)}\n${GAME_URL}`;
+}
 let genSeed = 1, noticeTimer = 0, worldChallengeStage = 0;
 const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)) / (G * 0.82);
 function genRandom() { genSeed = (Math.imul(genSeed,1664525) + 1013904223) >>> 0; return genSeed / 4294967296; }
@@ -199,6 +225,18 @@ function syncUI() {
   sound.setAttribute('aria-pressed',String(muted)); sound.setAttribute('aria-label',muted ? 'Unmute sound' : 'Mute sound');
   document.getElementById('pause-panel').hidden = !paused || !!openDialog;
   document.getElementById('lesson').hidden = !tutorial || paused;
+  const dc = document.getElementById('daily'), onMenu = state === 'menu', onDead = state === 'dead' && daily;
+  dc.hidden = !(onMenu || onDead) || !!openDialog || !!tutorial || paused;
+  if (!dc.hidden) {
+    const r = dailyToday();
+    document.getElementById('daily-title').textContent = onDead ? `Daily #${r.n} \u00b7 today's best ${r.best}` : `Daily challenge #${r.n}`;
+    document.getElementById('daily-sub').textContent = onDead ? 'Tap the game to try again. Same course all day.'
+      : r.best ? `Today's best: ${r.best} \u00b7 Stage ${stageLabel(r.stage)}` : 'Same course for everyone today. Unlimited tries.';
+    document.getElementById('daily-share').hidden = !(r.best > 0);
+    document.getElementById('daily-share').className = onDead ? 'primary' : '';
+    document.getElementById('daily-menu').hidden = !onDead;
+    document.getElementById('daily-play').hidden = onDead;
+  }
 }
 function setPaused(value, reason = 'Take a breath. Your run is waiting.') {
   if (state !== 'play') return;
@@ -220,7 +258,7 @@ function showDialog(name) {
   document.getElementById(name === 'settings' ? 'music-volume' : 'goals-title').focus({preventScroll:true});
 }
 function closeDialog() {
-  document.getElementById('settings-panel').hidden = true; document.getElementById('goals-panel').hidden = true;
+  document.getElementById('settings-panel').hidden = true; document.getElementById('goals-panel').hidden = true; document.getElementById('share-panel').hidden = true;
   openDialog = ''; syncUI();
   if (paused) document.getElementById('resume-button').focus();
   else if (previousFocus?.isConnected) previousFocus.focus();
@@ -284,6 +322,18 @@ function initUI() {
   document.getElementById('goals-close-top').onclick = closeDialog;
   document.getElementById('tutorial-replay').onclick = beginTutorial;
   document.getElementById('tutorial-skip').onclick = () => finishTutorial(true);
+  document.getElementById('daily-play').onclick = () => { audio(); start(true, true); cv.focus({preventScroll:true}); };
+  document.getElementById('daily-menu').onclick = () => { reset(); daily = false; state = 'menu'; syncUI(); cv.focus({preventScroll:true}); };
+  document.getElementById('daily-share').onclick = async () => {
+    const text = shareText();
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); notify('Result copied. Paste it anywhere to share.'); return; } catch (e) {}
+    const box = document.getElementById('share-box'); box.value = text;
+    previousFocus = document.activeElement; openDialog = 'share'; document.getElementById('share-panel').hidden = false; syncUI();
+    box.focus(); box.select();
+  };
+  document.getElementById('share-copy').onclick = () => { const box = document.getElementById('share-box'); box.focus(); box.select(); try { document.execCommand('copy'); notify('Copied.'); } catch (e) {} };
+  document.getElementById('share-close').onclick = closeDialog;
   document.getElementById('trail-default').onclick = () => { career.equipped='';writeStore('flipside_rush_progress_v1',career);renderGoals(); };
   document.getElementById('goal-list').onclick = e => { const id=e.target.closest('[data-equip]')?.dataset.equip;if(career.unlocked.includes(id)){career.equipped=id;writeStore('flipside_rush_progress_v1',career);renderGoals();} };
   for (const [name,key] of [['music','music'],['effects','effects']]) {
@@ -735,6 +785,7 @@ function flip() {
 
 function startTransition(st) {
   recordStage(st);patternQueue=[];currents=[];dryWalls=0;freshSide=true;
+  if(daily){genSeed=dailySeed(dailyN,st);generated=0;}
   tr = { t: 0, to: st, from: shownStage, orbs: stageOrbs, secs: Math.round(t - stageT0), swapped: false, warped: false };
   // clear everything ahead of the player into sparkles
   for (const o of obs) {
@@ -773,14 +824,16 @@ function die(byCrush, hit = null) {
   burst(cx, cy, 25, 0, 300, 0.7, 3);
   rings.push({ x: cx, y: cy, r: 10, life: 0.6, max: 0.6, hue: hueNow() });
   sfx.die();
-  if (!practice&&score > best) { best = score; newBest = score > 0; try { localStorage.setItem('flipside_best', best); } catch (e) {} }
+  if (daily&&!practice) { const r=dailyToday(); if (score > r.best) { r.best=score; r.stage=shownStage; newBest=score>0; writeStore('flipside_rush_daily_v1',r); } }
+  if (!practice&&!daily&&score > best) { best = score; newBest = score > 0; try { localStorage.setItem('flipside_best', best); } catch (e) {} }
   if (navigator.vibrate) navigator.vibrate(60);
   syncUI();
 }
 
-function start(skipLesson = false) {
-  reset();state='play';
-  if(!lessonComplete&&!skipLesson)beginTutorial();
+function start(skipLesson = false, isDaily = daily) {
+  reset();state='play';daily=isDaily;
+  if(daily){ dailyN=dailyNumber(); genSeed=dailySeed(dailyN,1); const r=dailyToday(); r.tries++; writeStore('flipside_rush_daily_v1',r); }
+  if(!lessonComplete&&!skipLesson&&!daily)beginTutorial();
   syncUI();applyAudioSettings();
 }
 
@@ -1777,7 +1830,7 @@ function render() {
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(W / 2 - 50, 62, 100, 4);
     ctx.fillStyle = main; ctx.fillRect(W / 2 - 50, 62, 100 * prog, 4);
     ctx.font = '700 11px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.textAlign = 'right'; ctx.fillText('STAGE ' + stageLabel(st), W / 2 - 58, 64);
+    ctx.textAlign = 'right'; ctx.fillText((daily ? 'DAILY #' + dailyN + ' \u00b7 ' : '') + 'STAGE ' + stageLabel(st), W / 2 - 58, 64);
     ctx.textAlign = 'left'; ctx.fillText(stageLabel(st + 1), W / 2 + 58, 64);
     ctx.textAlign = 'center';
     if (banner) {
@@ -1827,13 +1880,13 @@ function render() {
     ctx.restore(); ctx.shadowBlur = 0; ctx.globalAlpha = e;
     ctx.font = '800 16px system-ui, sans-serif';
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
-    ctx.fillText((crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 140);
+    ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 140);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
     const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='pendulum'?'Watch the pendulum’s swing.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':'Move to the clear side of the wall.';
     ctx.fillText(cause,W/2,H/2-112,W-38);
     ctx.font = '700 20px system-ui, sans-serif';
-    if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText('★ NEW BEST ★', W / 2, H / 2 + 20); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText('BEST  ' + best, W / 2, H / 2 + 20); }
+    if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
+    else { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(daily ? 'TODAY\'S BEST  ' + dailyToday().best : 'BEST  ' + best, W / 2, H / 2 + 20); }
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#a4bdcb';ctx.fillText(`${runStats.orbs} orbs · best chain ${runStats.bestChain}`,W/2,H/2+46);
     if (deadT > 0.22) {
       ctx.font = '600 18px system-ui, sans-serif';
