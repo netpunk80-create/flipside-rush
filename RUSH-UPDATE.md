@@ -79,3 +79,14 @@ The world and music preview pages follow the same rules: rotate screen when upri
 The title is now one line, "FLIPSIDE RUSH", with RUSH in the current world's colour. It scales down to fit narrow screens and frees vertical room on the title screen.
 
 Checked on emulated Pixel 7, iPhone 13, and iPhone SE in landscape, Pixel 7 in portrait, and desktop (wide and narrow), on all three pages.
+
+## Vertical mode (replaces landscape-only)
+
+Discovered by playtesting: with the landscape lock on, turning an Android phone upright left the game sideways, and playing it vertically was fun. It is now a proper mode.
+
+- **Upright screens play vertically.** The world is drawn rotated: the track runs up the screen, the floor becomes the right wall and the ceiling the left wall. Score, cards, menus, and "+1" pops are drawn upright in their own pass.
+- **Identical gameplay.** On a phone the visible track is the same length either way, so physics, obstacle timing, fairness checks, and the daily course are unchanged.
+- **No rotate screen or landscape lock.** Android still goes full screen on the first tap. Turning the phone mid-run pauses so the switch never costs a run.
+- **Upright layout:** the tutorial panel sits at the top (clear of the player at the bottom) and speaks of the left and right walls; the score sits just below the toolbar; on preview pages the world picker tucks under the toolbar and drops its duplicate Sound button.
+
+Checked upright on emulated Pixel 7 and iPhone SE, sideways on Pixel 7, iPhone 13, and iPhone SE, and on desktop, across the game and both preview pages, including a warp into the Crystal Cave and the daily share flow. No errors.
