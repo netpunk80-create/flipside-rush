@@ -39,6 +39,23 @@
   #daily small{display:block;color:#d8c99c;font:500 13px system-ui,sans-serif;margin-top:3px}
   #daily button{min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid #ffd76688;background:#2a2410;color:#ffe9a6;font:700 15px system-ui,sans-serif;cursor:pointer}
   #daily button.primary{background:#ffd23f;color:#1a1405;border-color:#ffd23f}
+  #rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#05060f;color:#e8faff;font:800 22px system-ui,sans-serif;text-align:center;padding:24px}
+  #rotate small{font:500 15px system-ui,sans-serif;color:#9eb8c9}
+  #rotate .phone{width:52px;height:90px;border:4px solid #7fe8ff;border-radius:12px;box-shadow:0 0 18px #7fe8ff88;animation:turn 2.4s ease-in-out infinite}
+  @keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+  @media (prefers-reduced-motion:reduce){#rotate .phone{animation:none;transform:rotate(-90deg)}}
+  /* Landscape only on phones and tablets: upright screens get a rotate prompt. */
+  @media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+  /* Short landscape screens: keep overlays compact and out of the play area. */
+  @media (orientation:landscape) and (max-height:520px){
+    #daily{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-width:62vw;padding:7px 8px 7px 14px;gap:10px;flex-wrap:nowrap;font-size:14px}
+    #daily .info{flex:0 1 auto;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #daily small{display:none}
+    #daily button{min-height:40px;padding:6px 14px;font-size:14px}
+    #lesson{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;width:min(320px,46vw);padding:9px 14px;font-size:14px;text-align:left;bottom:max(8px,env(safe-area-inset-bottom))}
+    #lesson small{font-size:12px;margin-top:3px}
+    #lesson button{margin-top:2px;padding:3px 8px}
+  }
   #share-box{width:100%;box-sizing:border-box;font:15px/1.4 system-ui,sans-serif;padding:10px;border-radius:10px;background:#0b1220;color:#e8faff;border:1px solid #a8d6ed44;resize:none}
   #lesson small{display:block;color:#a3bacb;font:13px system-ui,sans-serif;line-height:1.4;margin-top:6px}
   #lesson button{margin-top:12px;background:transparent;border:0;color:#adc8d6;text-decoration:underline;padding:5px 10px}
@@ -77,6 +94,7 @@
   <h1 id="share-title">Share your score</h1><p>Copy this and send it to a friend.</p><textarea id="share-box" readonly rows="5"></textarea>
   <footer><button id="share-copy">Copy</button><button id="share-close" class="primary">Done</button></footer>
 </div></section>
+<div id="rotate" role="alert"><div class="phone" aria-hidden="true"></div>Rotate your phone<small>Flipside Rush plays in landscape.</small></div>
 <div id="notice" role="status" hidden></div>
 <script>
 (() => {
@@ -219,6 +237,13 @@ function applyAudioSettings() {
   musicOutput.gain.setTargetAtTime(settings.music,n,0.03);
   sfxBus.gain.setTargetAtTime(0.85 * settings.effects,n,0.03);
 }
+// Phones: go full screen and lock landscape where the browser allows it (Android); pause if turned upright.
+const coarse = matchMedia('(pointer: coarse)'), portraitPhone = matchMedia('(orientation: portrait) and (pointer: coarse)');
+function goLandscape() {
+  if (!coarse.matches || document.fullscreenElement || !document.fullscreenEnabled) return;
+  try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch (e) {}
+}
+portraitPhone.addEventListener?.('change', () => { if (portraitPhone.matches && state === 'play' && !paused) setPaused(true, 'Rotate back to landscape, then resume.'); });
 function syncUI() {
   document.getElementById('pause-button').hidden = state !== 'play';
   const sound = document.getElementById('sound-button'); sound.textContent = muted ? 'Sound off' : 'Sound on';
@@ -322,7 +347,7 @@ function initUI() {
   document.getElementById('goals-close-top').onclick = closeDialog;
   document.getElementById('tutorial-replay').onclick = beginTutorial;
   document.getElementById('tutorial-skip').onclick = () => finishTutorial(true);
-  document.getElementById('daily-play').onclick = () => { audio(); start(true, true); cv.focus({preventScroll:true}); };
+  document.getElementById('daily-play').onclick = () => { audio(); goLandscape(); start(true, true); cv.focus({preventScroll:true}); };
   document.getElementById('daily-menu').onclick = () => { reset(); daily = false; state = 'menu'; syncUI(); cv.focus({preventScroll:true}); };
   document.getElementById('daily-share').onclick = async () => {
     const text = shareText();
@@ -845,7 +870,7 @@ function toggleMute() {
 }
 function press(x, y) {
   if(openDialog)return;
-  audio();
+  audio(); goLandscape();
   if(paused){setPaused(false);return;}
   if (state === 'menu') start();
   else if (state === 'play') buffer = 0.2;

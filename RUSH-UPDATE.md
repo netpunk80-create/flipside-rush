@@ -67,3 +67,11 @@ Bot checks: 15 orb-collecting runs (from the start, from 75, 115, and 240 points
 - **Share** uses the phone's share sheet, falls back to copying to the clipboard, and otherwise shows the text in a panel to copy by hand.
 
 Checks: two bots with different orb habits saw identical obstacles in every stage (120 of 120 across stages 1-4); menu, play, game over, share, and return to menu passed on desktop and an emulated phone with no errors.
+
+## Landscape only
+
+- **Phones and tablets held upright** show a "Rotate your phone" screen instead of the game; turning upright during a run pauses it. Computers are unaffected.
+- **Android:** the first tap goes full screen and locks landscape where the browser allows it. iPhones cannot lock orientation from a web page, so they rely on the rotate screen.
+- **Short landscape screens** (phones): the daily challenge card becomes a one-line bar in the bottom-right corner, and the tutorial panel moves there too, so neither covers the title text, the corridor, or the tutorial's orb and wall.
+
+Checked on emulated Pixel 7, iPhone 13, and iPhone SE in landscape, Pixel 7 in portrait, and desktop. The world and music preview pages are unchanged.
