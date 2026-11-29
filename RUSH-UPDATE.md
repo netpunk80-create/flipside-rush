@@ -44,3 +44,17 @@ Playtesting showed the corridor squeeze no longer mattered: a player who never w
 - **Squeeze** starts a little gentler and ends a little faster (5.5 to 11 px/s per side, was 7 to 11). Late-game orbs push back slightly less.
 
 Bot checks after the retune: players who ignore orbs are crushed in stages 1-2; a perfect orb collector survives three minutes (stage 7). No obstacle deaths in any run. An intermediate tune that also made switching walls more frequent produced an unwinnable pendulum-then-wall case in the mansion, so switching-wall frequency was left unchanged.
+
+## Longer, faster stages
+
+Testers were reaching their third loop (about 210 points), so:
+
+- **Stages are 40 points** (were 25), roughly 45-50 seconds per world. The squeeze has longer to build before each reset.
+- **Tempo climbs steadily toward 190 BPM** (was 110 rising to a 160 cap): about 136 at stage 2, 152 at stage 3, 162 at stage 4, 170 at the start of loop 2, 180 by stage 3-2. Gaps are computed in beats from flip time and reaction time, so spacing stays fair as speed rises.
+
+Two generator fixes surfaced by high-speed bot runs:
+
+- **No switching wall directly after a floating hazard.** A pendulum or boulder blocks flipping while it passes, which could leave too little time to answer a switch.
+- **The first wall after each warp always allows a full flip.** During the warp the player can be on either surface; the generator no longer assumes the previous safe side.
+
+Bot checks: 15 orb-collecting runs (from the start, from 75, 115, and 240 points, up to about 185 BPM) had no obstacle deaths. Bots that ignore orbs are crushed in stage 1.

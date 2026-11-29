@@ -96,7 +96,7 @@ const TRAVEL = 2 * HH0 - PS;
 const TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * TRAVEL)) / G; // seconds to cross full corridor
 const ORB_PUSH = 30;              // corridor half-height regained per orb
 const diff = () => 1 - Math.exp(-score / 40);
-const STAGE_LEN = 25;
+const STAGE_LEN = 40;
 const stageOf = s => Math.floor(s / STAGE_LEN) + 1;
 let dispHue = 190, banner = null, dust = [];
 const WORLDS = ['neon', 'cave', 'sea', 'mansion'];
@@ -161,6 +161,7 @@ if (!career.unlocked.includes(career.equipped)) career.equipped = '';
 let lessonComplete = readStore('flipside_rush_tutorial_v1', false) === true;
 let paused = false, openDialog = '', previousFocus = null, retryQueued = false, deathHit = null, practice = false;
 let tutorial = null, runStats, currents = [], patternQueue = [], patternName = '', dryWalls = 0, generated = 0;
+let freshSide = false; // after a warp the player may be on either surface
 let genSeed = 1, noticeTimer = 0, worldChallengeStage = 0;
 const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)) / (G * 0.82);
 function genRandom() { genSeed = (Math.imul(genSeed,1664525) + 1013904223) >>> 0; return genSeed / 4294967296; }
@@ -317,7 +318,7 @@ function reset() {
   player = { y: CY + HH0 - PS, vy: 0, g: 1, grounded: true, rot: 0, rotT: 0, sq: 0 };
   obs = []; orbs = []; parts = []; popups = []; rings = []; trail = [];
   score = 0; newBest = false; crushed = false; side = 1;
-  genEnd = 3; beatPos = 0; bpm = 110; step = 0;
+  genEnd = 3; beatPos = 0; bpm = 115; step = 0;
   hh = HH0; push = 0; cTop = CY - hh; cBot = CY + hh;
   shake = 0; deadT = 0; flash = 0; buffer = 0; scorePop = 0; orbFlash = 0; banner = null; dust = [];
   shownStage = 1; tr = null; stageOrbs = 0; stageT0 = t; warpScroll = 0; dropUntil = -1;
@@ -360,7 +361,8 @@ function planNext() {
     o={type:'wall',wb:0.25+genRandom()*(opening?0.12:0.35),frac:(opening?0.32:0.34)+genRandom()*(opening?0.12:0.32),floor:safe===-1,safe};
     if(intent==='flip') {
       gap=clr+tf+react;
-      if(!opening&&st>=3&&generated%7===5) {
+      // never right after a floating hazard: it would block the flip the switch demands
+      if(!opening&&st>=3&&generated%7===5&&!(obs.length&&obs[obs.length-1].type==='mid')) {
         o.sw=true;gap+=tf+0.4*bp;
       }
       if(genRandom()<0.35) {
@@ -371,6 +373,7 @@ function planNext() {
       gap=clr+2*tf+react+0.5*bp;
       orb={pos:-side,rel:clr+tf+0.15*bp};
     } else gap=(0.15+genRandom()*0.3)*bp;
+    if(freshSide){gap=Math.max(gap,clr+tf+react);freshSide=false;} // whichever side you warped in on, there is time to get across
     side=safe;dryWalls++;
   }
   o.b=Math.ceil((genEnd+gap)*2)/2;o.passed=false;o.seed=genRandom()*1000;o.phrase=patternName;
@@ -731,7 +734,7 @@ function flip() {
 }
 
 function startTransition(st) {
-  recordStage(st);patternQueue=[];currents=[];dryWalls=0;
+  recordStage(st);patternQueue=[];currents=[];dryWalls=0;freshSide=true;
   tr = { t: 0, to: st, from: shownStage, orbs: stageOrbs, secs: Math.round(t - stageT0), swapped: false, warped: false };
   // clear everything ahead of the player into sparkles
   for (const o of obs) {
@@ -820,7 +823,7 @@ function update(dt) {
   if (state === 'menu') bgOff = (bgOff + 63 * dt) % 60;
 
   if (state === 'play') {
-    const target = 110 + 50 * diff();
+    const target = 115 + 75 * (1 - Math.exp(-score / 120)); // steady climb toward a 190 BPM cap
     bpm += (target - bpm) * Math.min(1, dt * 2);
     const db = tutorial?.waiting ? 0 : dt * bpm / 60;
     beatPos += db; dx = db * PPB;

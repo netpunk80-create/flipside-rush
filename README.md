@@ -1,6 +1,8 @@
 # Flipside Rush
 
-A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, grab orbs before the corridor closes in, and warp through a new world every 25 points.
+A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, grab orbs before the corridor closes in, and warp through a new world every 40 points.
+
+**Play it:** https://netpunk80-create.github.io/flipside-rush/
 
 ## How to play
 
@@ -16,7 +18,7 @@ A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, 
 
 ## Worlds
 
-Every 25 points you warp to the next world. After stage 4 the cycle repeats (shown as Stage 1-2, 2-2, ...), faster each time.
+Every 40 points you warp to the next world. After stage 4 the cycle repeats (shown as Stage 1-2, 2-2, ...), faster each time.
 
 | Stage | World | You are | Obstacles | Orbs |
 |---|---|---|---|---|
@@ -25,7 +27,7 @@ Every 25 points you warp to the next world. After stage 4 the cycle repeats (sho
 | 3 | Deep Sea | Submarine | Coral, icicles, jellyfish, current zones | Air bubbles |
 | 4 | Haunted Mansion | Ghost | Bookshelves, swinging clock pendulums, drapes, haunted portraits | Spirit wisps |
 
-Each world has an original synthesized song with its own melody, instruments, and rhythm, plus themed sound effects. Obstacles land on the existing gameplay beat. Tempo rises from 110 to 160 BPM as your score climbs.
+Each world has an original synthesized song with its own melody, instruments, and rhythm, plus themed sound effects. Obstacles land on the existing gameplay beat. Tempo starts at 115 BPM and keeps climbing toward 190 BPM as your score rises, so every loop is faster than the last.
 
 Obstacle phrases alternate between flipping, holding a safe surface, orb detours, and floating hazards. Sea currents affect movement only during a flip. A current can help or resist the motion; its arrows show the flow direction.
 
