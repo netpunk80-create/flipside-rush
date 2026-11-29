@@ -49,6 +49,22 @@
   #world-picker button[aria-pressed="true"]{border-color:#85dfec;background:#29434c;color:#baf6ff}
   #world-picker span{width:100%;text-align:center;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
   #world-picker button:focus-visible,#world-picker a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  #rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#05060f;color:#e8faff;font:800 22px system-ui,sans-serif;text-align:center;padding:24px}
+  #rotate small{font:500 15px system-ui,sans-serif;color:#9eb8c9}
+  #rotate .phone{width:52px;height:90px;border:4px solid #7fe8ff;border-radius:12px;box-shadow:0 0 18px #7fe8ff88;animation:turn 2.4s ease-in-out infinite}
+  @keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+  @media (prefers-reduced-motion:reduce){#rotate .phone{animation:none;transform:rotate(-90deg)}}
+  /* Landscape only on phones and tablets: upright screens get a rotate prompt. */
+  @media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+  /* Short landscape screens: compact preview bar and tutorial. */
+  @media (orientation:landscape) and (max-height:520px){
+    #world-picker{bottom:max(4px,env(safe-area-inset-bottom));padding:4px 6px;gap:4px;border-radius:11px}
+    #world-picker span,#world-picker p{display:none}
+    #world-picker button,#world-picker a{padding:4px 7px;font-size:11px}
+    #lesson{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;width:min(320px,46vw);padding:9px 14px;font-size:14px;text-align:left;bottom:max(8px,env(safe-area-inset-bottom))}
+    #lesson small{font-size:12px;margin-top:3px}
+    #lesson button{margin-top:2px;padding:3px 8px}
+  }
 </style>
 
 </head>
@@ -88,6 +104,7 @@
   <footer><button id="trail-default">Use original trail</button><button id="goals-close" class="primary">Done</button></footer>
 </div></section>
 <aside id="lesson" aria-live="polite" hidden><div id="lesson-title"></div><small id="lesson-copy"></small><button id="tutorial-skip">Skip tutorial</button></aside>
+<div id="rotate" role="alert"><div class="phone" aria-hidden="true"></div>Rotate your phone<small>Flipside Rush plays in landscape.</small></div>
 <div id="notice" role="status" hidden></div>
 <script>
 (() => {
@@ -216,6 +233,13 @@ function applyAudioSettings() {
   musicOutput.gain.setTargetAtTime(settings.music,n,0.03);
   sfxBus.gain.setTargetAtTime(0.85 * settings.effects,n,0.03);
 }
+// Phones: go full screen and lock landscape where the browser allows it (Android); pause if turned upright.
+const coarse = matchMedia('(pointer: coarse)'), portraitPhone = matchMedia('(orientation: portrait) and (pointer: coarse)');
+function goLandscape() {
+  if (!coarse.matches || document.fullscreenElement || !document.fullscreenEnabled) return;
+  try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch (e) {}
+}
+portraitPhone.addEventListener?.('change', () => { if (portraitPhone.matches && state === 'play' && !paused) setPaused(true, 'Rotate back to landscape, then resume.'); });
 function syncUI() {
   document.getElementById('pause-button').hidden = state !== 'play';
   const sound = document.getElementById('sound-button'); sound.textContent = muted ? 'Sound off' : 'Sound on';
@@ -815,7 +839,7 @@ function toggleMute() {
 }
 function press(x, y) {
   if(openDialog)return;
-  audio();
+  audio(); goLandscape();
   if(paused){setPaused(false);return;}
   if (state === 'menu') start();
   else if (state === 'play') buffer = 0.2;
@@ -1824,21 +1848,23 @@ function render() {
   if (state === 'menu') {
     overlay(0.35);
     const pz = settings.reducedMotion?1:1 + Math.sin(t * 3) * 0.03;
-    ctx.save(); ctx.translate(W / 2, H / 2 - 92); ctx.scale(pz, pz);
+    // Title on one line: FLIPSIDE in white, RUSH in the world colour, scaled down to fit narrow screens.
+    ctx.save(); ctx.translate(W / 2, H / 2 - 80); ctx.scale(pz, pz);
     ctx.font = '900 72px system-ui, sans-serif';
-    glow(main, 30); ctx.fillStyle = '#fff'; ctx.fillText('FLIPSIDE', 0, 0);
-    ctx.font = '800 22px system-ui, sans-serif'; ctx.fillStyle = `hsl(${hue},100%,78%)`; glow(main, 16);
-    ctx.fillText('R  U  S  H', 0, 48);
-    ctx.restore();
+    const tw1 = ctx.measureText('FLIPSIDE ').width, tw2 = ctx.measureText('RUSH').width, fit = Math.min(1, (W - 40) / (tw1 + tw2));
+    ctx.scale(fit, fit); ctx.textAlign = 'left';
+    glow(main, 30); ctx.fillStyle = '#fff'; ctx.fillText('FLIPSIDE ', -(tw1 + tw2) / 2, 0);
+    ctx.fillStyle = `hsl(${hue},100%,72%)`; ctx.fillText('RUSH', -(tw1 + tw2) / 2 + tw1, 0);
+    ctx.restore(); ctx.textAlign = 'center';
     ctx.shadowBlur = 0;
     ctx.font = '600 20px system-ui, sans-serif'; ctx.fillStyle = `hsla(${hue},100%,80%,${0.6 + 0.4 * Math.sin(t * 4)})`;
-    ctx.fillText('TAP TO START', W / 2, H / 2);
+    ctx.fillText('TAP TO START', W / 2, H / 2 - 20);
     ctx.font = '500 15px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.fillText('dodge the walls · don’t flip into floating blocks', W / 2, H / 2 + 32);
+    ctx.fillText('dodge the walls · don’t flip into floating blocks', W / 2, H / 2 + 12);
     ctx.fillStyle = 'hsl(50,100%,70%)';
-    ctx.fillText('grab orbs to stop the corridor closing in', W / 2, H / 2 + 54);
-    if (best > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('BEST  ' + best + '  \u00b7  STAGE ' + stageLabel(stageOf(best)), W / 2, H / 2 + 100); }
-    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#9eb8c9';ctx.fillText('One tap. Four worlds. Keep your space.',W/2,H/2+134);
+    ctx.fillText('grab orbs to stop the corridor closing in', W / 2, H / 2 + 34);
+    if (best > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('BEST  ' + best + '  \u00b7  STAGE ' + stageLabel(stageOf(best)), W / 2, H / 2 + 74); }
+    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#9eb8c9';ctx.fillText('One tap. Four worlds. Keep your space.',W/2,H/2+104);
   }
 
   if (state === 'dead') {

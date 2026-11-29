@@ -74,4 +74,8 @@ Checks: two bots with different orb habits saw identical obstacles in every stag
 - **Android:** the first tap goes full screen and locks landscape where the browser allows it. iPhones cannot lock orientation from a web page, so they rely on the rotate screen.
 - **Short landscape screens** (phones): the daily challenge card becomes a one-line bar in the bottom-right corner, and the tutorial panel moves there too, so neither covers the title text, the corridor, or the tutorial's orb and wall.
 
-Checked on emulated Pixel 7, iPhone 13, and iPhone SE in landscape, Pixel 7 in portrait, and desktop. The world and music preview pages are unchanged.
+The world and music preview pages follow the same rules: rotate screen when upright, full screen on Android, and a slimmer world-picker bar on short landscape screens.
+
+The title is now one line, "FLIPSIDE RUSH", with RUSH in the current world's colour. It scales down to fit narrow screens and frees vertical room on the title screen.
+
+Checked on emulated Pixel 7, iPhone 13, and iPhone SE in landscape, Pixel 7 in portrait, and desktop (wide and narrow), on all three pages.

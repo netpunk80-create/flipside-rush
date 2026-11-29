@@ -1879,21 +1879,23 @@ function render() {
   if (state === 'menu') {
     overlay(0.35);
     const pz = settings.reducedMotion?1:1 + Math.sin(t * 3) * 0.03;
-    ctx.save(); ctx.translate(W / 2, H / 2 - 92); ctx.scale(pz, pz);
+    // Title on one line: FLIPSIDE in white, RUSH in the world colour, scaled down to fit narrow screens.
+    ctx.save(); ctx.translate(W / 2, H / 2 - 80); ctx.scale(pz, pz);
     ctx.font = '900 72px system-ui, sans-serif';
-    glow(main, 30); ctx.fillStyle = '#fff'; ctx.fillText('FLIPSIDE', 0, 0);
-    ctx.font = '800 22px system-ui, sans-serif'; ctx.fillStyle = `hsl(${hue},100%,78%)`; glow(main, 16);
-    ctx.fillText('R  U  S  H', 0, 48);
-    ctx.restore();
+    const tw1 = ctx.measureText('FLIPSIDE ').width, tw2 = ctx.measureText('RUSH').width, fit = Math.min(1, (W - 40) / (tw1 + tw2));
+    ctx.scale(fit, fit); ctx.textAlign = 'left';
+    glow(main, 30); ctx.fillStyle = '#fff'; ctx.fillText('FLIPSIDE ', -(tw1 + tw2) / 2, 0);
+    ctx.fillStyle = `hsl(${hue},100%,72%)`; ctx.fillText('RUSH', -(tw1 + tw2) / 2 + tw1, 0);
+    ctx.restore(); ctx.textAlign = 'center';
     ctx.shadowBlur = 0;
     ctx.font = '600 20px system-ui, sans-serif'; ctx.fillStyle = `hsla(${hue},100%,80%,${0.6 + 0.4 * Math.sin(t * 4)})`;
-    ctx.fillText('TAP TO START', W / 2, H / 2);
+    ctx.fillText('TAP TO START', W / 2, H / 2 - 20);
     ctx.font = '500 15px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.fillText('dodge the walls · don’t flip into floating blocks', W / 2, H / 2 + 32);
+    ctx.fillText('dodge the walls · don’t flip into floating blocks', W / 2, H / 2 + 12);
     ctx.fillStyle = 'hsl(50,100%,70%)';
-    ctx.fillText('grab orbs to stop the corridor closing in', W / 2, H / 2 + 54);
-    if (best > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('BEST  ' + best + '  \u00b7  STAGE ' + stageLabel(stageOf(best)), W / 2, H / 2 + 100); }
-    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#9eb8c9';ctx.fillText('One tap. Four worlds. Keep your space.',W/2,H/2+134);
+    ctx.fillText('grab orbs to stop the corridor closing in', W / 2, H / 2 + 34);
+    if (best > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('BEST  ' + best + '  \u00b7  STAGE ' + stageLabel(stageOf(best)), W / 2, H / 2 + 74); }
+    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#9eb8c9';ctx.fillText('One tap. Four worlds. Keep your space.',W/2,H/2+104);
   }
 
   if (state === 'dead') {
