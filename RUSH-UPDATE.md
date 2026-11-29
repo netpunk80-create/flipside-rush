@@ -1,0 +1,46 @@
+# Flipside Rush — first gameplay update
+
+Open `index.html` to play. Replace the repository's `index.html` with this file to publish the updated game. It remains one self-contained HTML file with no build or network dependency.
+
+## What's new
+
+- **New name:** Flipside Rush, including the browser title, menu, and toolbar.
+- **First-run tutorial:** safely learn to flip between surfaces, collect an orb, watch the corridor reopen, and avoid a wall. You can skip it or replay it from Settings. Practice does not affect records or goals.
+- **Designed obstacle phrases:** alternating walls, recovery passages, orb detours, and floating-hazard sections mixed into procedural runs. Flips and detours receive time to complete their movements. Surface recovery orbs appear after at most two walls.
+- **World challenges:** cave boulders fall through the middle of the corridor; sea currents gently help or resist a flip; mansion pendulums swing through the middle. Surface routes stay clear of the moving middle hazards. Switching walls retain advance audio and visual cues.
+- **Clearer failures:** collision outlines identify the obstacle, and the retry screen explains the cause. A tap during the first 0.22 seconds queues a restart.
+- **Six saved goals:** reach worlds, build an orb chain, collect lifetime orbs, finish a world without missing pickups, and complete the first cycle. Goals unlock optional trail colors; they do not change physics or difficulty.
+- **Pause and resume:** use the toolbar, P, or Escape. Switching away automatically pauses the run; returning requires an explicit resume. Settings and Goals pause active play.
+- **Preferences:** separate music and effect volume sliders and a reduced-motion mode. Preferences persist locally. Reduced motion removes screen shake and warp flashes and reduces scenery movement and particles.
+
+The approved artwork and four original music themes are retained. World movement and obstacle variety have changed deliberately in this update. The input remains one tap or Space; flips are available while touching a surface.
+
+## Preview pages
+
+- `world-preview.html`: start a practice run in any world.
+- `music-preview.html`: listen to the world music without obstacles.
+
+Both previews are unranked. M toggles sound. Browser audio needs a click, tap, or key press.
+
+Progress and settings are stored only in the current browser. The original local best-score key is retained. A private-browsing session or cleared browser storage starts fresh.
+
+## Verification
+
+- Tutorial completed through both flips, the orb, and the wall passage.
+- Early retry input, manual and automatic pause, resume, saved preferences, goal awards, saved trail selection, and simulated touch controls passed.
+- Generation timing and surface clearance checked across 48 configurations: eight stages, two tempos, and three corridor sizes, with 350 planned events per configuration.
+- A safe-side controller survived sixteen seeded 75-second runs beginning across the four worlds. These sampled checks are not an exhaustive proof of every possible run.
+- All four songs and 52 effect checks passed through the browser audio engine without invalid samples or clipping. World song changes, mute, and touch audio unlock passed.
+- Desktop, portrait-phone, and landscape-phone layouts were rendered and inspected. Tests used Microsoft Edge; physical phone performance and human difficulty balancing still need playtesting.
+
+## Difficulty retune
+
+Playtesting showed the corridor squeeze no longer mattered: a player who never went for orbs could survive indefinitely. Changes:
+
+- **No free recovery orbs.** Orbs no longer appear on the surface you are already riding. After three walls without an orb, the next "hold" becomes a risky detour instead. A free surface orb only appears as a fallback after six dry walls.
+- **Mid-flip orbs** appear on 35% of flips (was 60%) and sit slightly past the natural flip path, so you need to time the flip. The gap grows to match.
+- **Hold spacing** returns to the original game's 0.15-0.45 s.
+- **Reaction window** tightens slightly at high speed (0.50 s down to 0.35 s, was 0.50 s down to 0.38 s).
+- **Squeeze** starts a little gentler and ends a little faster (5.5 to 11 px/s per side, was 7 to 11). Late-game orbs push back slightly less.
+
+Bot checks after the retune: players who ignore orbs are crushed in stages 1-2; a perfect orb collector survives three minutes (stage 7). No obstacle deaths in any run. An intermediate tune that also made switching walls more frequent produced an unwinnable pendulum-then-wall case in the mansion, so switching-wall frequency was left unchanged.

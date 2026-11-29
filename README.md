@@ -1,4 +1,4 @@
-# Flipside Worlds
+# Flipside Rush
 
 A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, grab orbs before the corridor closes in, and warp through a new world every 25 points.
 
@@ -10,6 +10,9 @@ A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, 
 - **Switching walls** (dashed outline) jump to the other side just before they reach you. Watch the ghost outline.
 - **The corridor slowly closes in.** Collect orbs to push it back open, or get crushed.
 - **M** toggles sound.
+- **P**, **Escape**, or the **Pause** button pauses and resumes. Switching away pauses automatically.
+- **Settings** offers separate music/effect volume and reduced motion. **Goals** unlocks optional trails.
+- A safe tutorial runs the first time you play. Skip it or replay it from Settings.
 
 ## Worlds
 
@@ -18,12 +21,24 @@ Every 25 points you warp to the next world. After stage 4 the cycle repeats (sho
 | Stage | World | You are | Obstacles | Orbs |
 |---|---|---|---|---|
 | 1 | Neon Grid | Glowing cube | Neon blocks | Gold orbs |
-| 2 | Crystal Cave | Small ship | Stalactites, stalagmites, boulders | Gold gems |
-| 3 | Deep Sea | Submarine | Coral, icicles, jellyfish | Air bubbles |
-| 4 | Haunted Mansion | Ghost | Bookshelves, clocks, drapes, haunted portraits | Spirit wisps |
+| 2 | Crystal Cave | Small ship | Stalactites, stalagmites, falling boulders | Gold gems |
+| 3 | Deep Sea | Submarine | Coral, icicles, jellyfish, current zones | Air bubbles |
+| 4 | Haunted Mansion | Ghost | Bookshelves, swinging clock pendulums, drapes, haunted portraits | Spirit wisps |
 
-The soundtrack is generated live and obstacles land on the beat. Tempo rises from 110 to 160 BPM as your score climbs.
+Each world has an original synthesized song with its own melody, instruments, and rhythm, plus themed sound effects. Obstacles land on the existing gameplay beat. Tempo rises from 110 to 160 BPM as your score climbs.
+
+Obstacle phrases alternate between flipping, holding a safe surface, orb detours, and floating hazards. Sea currents affect movement only during a flip. A current can help or resist the motion; its arrows show the flow direction.
 
 ## Running it
 
 It is a single HTML file with no dependencies or build step. Open `index.html` in any modern browser, or serve the folder with any static web server. Best score is saved in the browser's local storage.
+
+See `RUSH-UPDATE.md` for the gameplay update, controls, goals, and verification notes. Preview runs are unranked.
+
+## Graphics update
+
+Stages 2–4 now have layered environments, richer lighting, and detailed obstacles. Neon Grid retains its original artwork. Open `world-preview.html` to jump directly to any world for a playable preview. See `GRAPHICS-UPDATE.md` for the changes, comparison images, and verification notes.
+
+## Audio update
+
+Open `music-preview.html` to listen to the four world songs without playing. Select a world and press **Sound on**. The game includes world-specific flips, pickups, landings, and collision sounds, plus switching-wall and corridor warnings. See `AUDIO-UPDATE.md` for details.
