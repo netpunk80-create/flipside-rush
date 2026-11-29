@@ -84,9 +84,9 @@ Checked on emulated Pixel 7, iPhone 13, and iPhone SE in landscape, Pixel 7 in p
 
 Discovered by playtesting: with the landscape lock on, turning an Android phone upright left the game sideways, and playing it vertically was fun. It is now a proper mode.
 
-- **Upright screens play vertically.** The world is drawn rotated: the track runs up the screen, the floor becomes the right wall and the ceiling the left wall. Score, cards, menus, and "+1" pops are drawn upright in their own pass.
+- **Upright screens play vertically.** The player rides near the top and the track flows down the screen, so obstacles rise toward you. The floor becomes the right wall and the ceiling the left wall. Score, cards, menus, and "+1" pops are drawn upright in their own pass.
 - **Identical gameplay.** On a phone the visible track is the same length either way, so physics, obstacle timing, fairness checks, and the daily course are unchanged.
 - **No rotate screen or landscape lock.** Android still goes full screen on the first tap. Turning the phone mid-run pauses so the switch never costs a run.
-- **Upright layout:** the tutorial panel sits at the top (clear of the player at the bottom) and speaks of the left and right walls; the score sits just below the toolbar; on preview pages the world picker tucks under the toolbar and drops its duplicate Sound button.
+- **Upright layout:** with the player at the top, the score, tutorial panel, and preview-page world picker sit at the bottom. The tutorial speaks of the left and right walls, sea current labels read "CURRENT ←/→", and the preview picker drops its duplicate Sound button.
 
 Checked upright on emulated Pixel 7 and iPhone SE, sideways on Pixel 7, iPhone 13, and iPhone SE, and on desktop, across the game and both preview pages, including a warp into the Crystal Cave and the daily share flow. No errors.

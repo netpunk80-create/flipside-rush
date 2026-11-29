@@ -55,8 +55,8 @@
   @keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
   @media (prefers-reduced-motion:reduce){#rotate .phone{animation:none;transform:rotate(-90deg)}}
   /* Landscape only on phones and tablets: upright screens get a rotate prompt. */
-  /* Upright screens: keep overlays near the top, clear of the player at the bottom. */
-  @media (orientation:portrait){#lesson{bottom:auto;top:max(62px,env(safe-area-inset-top))}#world-picker{bottom:auto;top:calc(var(--bar-bottom,52px) + 6px);padding:4px 6px;gap:4px;border-radius:11px}#world-picker span{display:none}#world-picker button,#world-picker a{padding:4px 6px;font-size:10.5px;white-space:nowrap}#preview-sound{display:none}}
+  /* Upright screens: the player rides near the top, so overlays stay at the bottom. */
+  @media (orientation:portrait){#world-picker{padding:4px 6px;gap:4px;border-radius:11px}#world-picker span{display:none}#world-picker button,#world-picker a{padding:4px 6px;font-size:10.5px;white-space:nowrap}#preview-sound{display:none}}
   /* Short landscape screens: compact preview bar and tutorial. */
   @media (orientation:landscape) and (max-height:520px){
     #world-picker{bottom:max(4px,env(safe-area-inset-bottom));padding:4px 6px;gap:4px;border-radius:11px}
@@ -1625,7 +1625,8 @@ function drawCurrents() {
       const yy=y+current.dir*drift;ctx.beginPath();ctx.moveTo(xx-5,yy-current.dir*5);ctx.lineTo(xx,yy);ctx.lineTo(xx+5,yy-current.dir*5);ctx.stroke();
     }
     ctx.font='700 10px system-ui,sans-serif';ctx.textAlign='left';ctx.fillStyle='rgba(160,242,243,0.8)';
-    ctx.fillText(current.dir<0?'RISING CURRENT':'FALLING CURRENT',x+14,cTop+24);
+    if (vertical) { ctx.save(); ctx.translate(x + 14, cTop + 24); ctx.transform(0, 1, 1, 0, 0, 0); ctx.fillText(current.dir < 0 ? 'CURRENT \u2190' : 'CURRENT \u2192', 0, 0); ctx.restore(); }
+    else ctx.fillText(current.dir<0?'RISING CURRENT':'FALLING CURRENT',x+14,cTop+24);
   }
   ctx.restore();
 }
@@ -1646,7 +1647,7 @@ function fitText(text,size,width,weight=900) {
 }
 
 function worldXform() {
-  if (vertical) ctx.setTransform(0, -dpr * scale, dpr * scale, 0, 0, dpr * innerHeight);   // game +x points up the screen
+  if (vertical) ctx.setTransform(0, dpr * scale, dpr * scale, 0, 0, 0);   // game +x points down the screen: player near the top, floor on the right
   else ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
   ctx.translate(0, offY);
 }
@@ -1825,7 +1826,7 @@ function render() {
     ctx.globalAlpha = Math.min(1, pp.life * 2);
     ctx.font = pp.big ? '900 90px system-ui, sans-serif' : '700 18px system-ui, sans-serif';
     glow(main, 14); ctx.fillStyle = '#fff';
-    if (vertical) { ctx.save(); ctx.translate(pp.x, pp.y); ctx.rotate(Math.PI / 2); ctx.fillText(pp.txt, 0, 0); ctx.restore(); }
+    if (vertical) { ctx.save(); ctx.translate(pp.x, pp.y); ctx.transform(0, 1, 1, 0, 0, 0); ctx.fillText(pp.txt, 0, 0); ctx.restore(); }
     else ctx.fillText(pp.txt, pp.x, pp.y);
   }
   ctx.globalAlpha = 1;
@@ -1833,15 +1834,13 @@ function render() {
   // ---- UI pass: always upright ----
   const gW = W, gOff = offY;
   if (vertical) { ctx.setTransform(dpr * uiScale, 0, 0, dpr * uiScale, 0, 0); ctx.translate(0, uiOffY); W = uiW; offY = uiOffY; }
+  let hudShift = 0;
+  if (vertical) { const pk = document.getElementById('world-picker'); const anchor = pk ? pk.getBoundingClientRect().top - 50 : innerHeight - 62; hudShift = anchor / uiScale - offY - 36; }
 
   // HUD
   if (state === 'play') {
     ctx.save();
-    if (vertical) { // score sits just below whatever bar is at the top of an upright screen
-      const topBar = document.getElementById('world-picker') || document.querySelector('.toolbar');
-      const below = topBar ? topBar.getBoundingClientRect().bottom : 50;
-      ctx.translate(0, (below + 26) / uiScale - offY - 36);
-    }
+    if (vertical) ctx.translate(0, hudShift);   // upright: score at the bottom, away from the player at the top
     ctx.font = `900 ${44 + scorePop * 16}px system-ui, sans-serif`;
     glow(main, 20); ctx.fillStyle = '#fff';
     ctx.fillText(score, W / 2, 36);
@@ -1867,7 +1866,7 @@ function render() {
     if (danger > 0.3) {
       ctx.shadowBlur = 0; ctx.font = '800 14px system-ui, sans-serif';
       ctx.fillStyle = `rgba(255,90,90,${0.4 + 0.6 * blink})`;
-      ctx.fillText('GRAB ORBS!', W / 2, vertical ? -offY + 150 : cTop - 18);
+      ctx.fillText('GRAB ORBS!', W / 2, vertical ? 36 + hudShift - 58 : cTop - 18);
     }
   }
 

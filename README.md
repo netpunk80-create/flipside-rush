@@ -7,7 +7,7 @@ A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, 
 ## How to play
 
 - **Tap, click, or press Space** to flip gravity. You can only flip while touching the floor or ceiling.
-- **Play either way on phones.** Sideways, the track runs left to right and you flip between floor and ceiling. Upright, it turns into a vertical game: the track runs up the screen and you flip between the left and right walls. Same courses, same difficulty; turning the phone mid-run pauses.
+- **Play either way on phones.** Sideways, the track runs left to right and you flip between floor and ceiling. Upright, it turns into a vertical game: you ride near the top, obstacles rise toward you, and you flip between the left and right walls. Same courses, same difficulty; turning the phone mid-run pauses.
 - **Walls** block one side. Be on the other side when they reach you.
 - **Floating blocks** only hurt you while you are mid-flip.
 - **Switching walls** (dashed outline) jump to the other side just before they reach you. Watch the ghost outline.
