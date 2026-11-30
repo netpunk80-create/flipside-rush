@@ -55,3 +55,7 @@ Stages 2–4 now have layered environments, richer lighting, and detailed obstac
 ## Audio update
 
 Open `music-preview.html` to listen to the four world songs without playing. Select a world and press **Sound on**. The game includes world-specific flips, pickups, landings, and collision sounds, plus switching-wall and corridor warnings. See `AUDIO-UPDATE.md` for details.
+
+## Testing
+
+The `tools/` folder has headless-browser scripts that check fairness (bots play real runs and report unavoidable deaths), that the daily course is the same for everyone, and screenshot every page on phones and desktop. See `tools/README.md`.

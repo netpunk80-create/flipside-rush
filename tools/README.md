@@ -1,0 +1,43 @@
+# Test tools
+
+Scripts that drive the game in a headless browser. They were used to tune difficulty and catch unfair layouts.
+
+## Setup
+
+```
+npm install playwright
+npx playwright install chromium
+```
+
+Run the scripts from the repository root.
+
+## Scripts
+
+| Script | What it checks |
+|---|---|
+| `node tools/fairness.js` | Bots play real runs. Crushes are normal; a **collision** means a bot met something it could not avoid, and the last second of play is printed. Exits with an error if any run collided. |
+| `node tools/daily-check.js` | Two bots with different habits play today's daily; their obstacle sequences must match stage by stage. |
+| `node tools/screens.js` | Screenshots every page on phones (upright and sideways) and desktop into `tools/out/`. |
+
+`fairness.js` options:
+
+- `--runs 4` how many bots play at once
+- `--secs 150` how long each run may last
+- `--start 240` begin at a score (and its stage), useful for high speeds; 240 is stage 3-2
+- `--chase 1` how often the bot goes for far-side orbs; `--chase 0` ignores orbs, to check the squeeze still crushes
+
+Suggested checks after gameplay changes:
+
+```
+node tools/fairness.js
+node tools/fairness.js --start 140 --secs 120    # warp into the mansion
+node tools/fairness.js --start 240 --secs 120    # high speed
+node tools/fairness.js --chase 0 --runs 3        # orbs must matter
+node tools/daily-check.js
+```
+
+## How it works
+
+Each run uses a temporary copy of `index.html` (`lib.js` → `prepare`) that can start at a chosen score. The game exposes its state to the bot through `window.__fs()`, a small read-only debug hook at the end of `index.html`. Keep that hook if you edit the game.
+
+The bot is deliberately simple: it never flips while something overlaps it or a floating hazard is close, and it flips for walls at the last safe moment. A collision is therefore either a real trap or a limit of the bot; the trace shows which.
