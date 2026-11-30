@@ -136,3 +136,12 @@ The game, the world preview, and the music preview each carried a full copy of t
 - `tools/lib.js` now copies the whole site and applies its test hooks to `game.js`.
 
 Checks after the move: all three pages on five screen sizes with no errors, fairness runs (no collisions), daily course identical, daily play and share flow, and the preview pages' world picker and Sound toggle.
+
+## Daily leaderboard
+
+- A Cloudflare Worker with a D1 database stores each player's best daily score (code and setup in `server/`).
+- After a daily run, players are asked once for a nickname (no account); later runs submit automatically. The daily card shows "#3 of 12 today", **Leaderboard** opens today's top 50 with your row highlighted (and your rank below if you are outside it), and the share text adds your rank.
+- Basic server checks: plausible score for progress and time, stage consistent with progress, nickname rules with a word filter, and a per-device submission cap. Replay verification is planned before a public launch.
+- Works on the public GitHub Pages site. The Claude preview link cannot reach outside servers, so it shows the leaderboard as unavailable.
+
+Checks: server API (valid, best-only, three kinds of implausible score, rude name, other-site requests refused, device IDs never returned), and the full in-game flow against the live server: name prompt, rude name rejected, rank on the daily card, board, and share text. Test entries were deleted afterwards.

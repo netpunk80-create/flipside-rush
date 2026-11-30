@@ -1,0 +1,10 @@
+# Flipside Rush daily leaderboard. Deploy from this folder with: npx wrangler deploy
+name = "flipside-leaderboard"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "flipside-leaderboard"
+database_id = "78efe166-0897-446a-b1d3-90c2cf8e34d1"

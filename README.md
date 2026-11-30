@@ -23,6 +23,7 @@ Sky Ruins now has a softer blue sky, quieter clouds and temple scenery, and gold
 - A safe tutorial runs the first time you play. Skip it or replay it from Settings.
 - **First-time tips:** the first time a new obstacle appears (switching walls, floating blocks, boulders, currents, pendulums, the squeeze), the game slows briefly and points at it. Each tip shows once; turn them off in Settings.
 - **Daily challenge:** tap **Play daily** on the title screen. Everyone gets the same course on the same date (resets at your local midnight). Play as often as you like; your best of the day is saved, and **Share** sends a result like:
+- **Daily leaderboard:** after a daily run you can pick a name (no account) to join today's board. The daily card shows your rank, **Leaderboard** opens today's top 50, and your rank is added to the share text. It works on the public site; see `server/README.md` for how it works and what is stored.
 
   ```
   Flipside Rush Daily #12

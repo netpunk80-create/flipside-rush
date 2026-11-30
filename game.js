@@ -125,10 +125,114 @@ const dailyNumber = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.
 function dailySeed(n, st) { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(st + 0x27d4eb2f, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) || 1; }
 let daily = false, dailyN = dailyNumber(), dailyRec = readStore('flipside_rush_daily_eight_v1', {});
 function dailyToday() { const n = dailyNumber(); if (dailyRec.n !== n) dailyRec = { n, best: 0, stage: 1, tries: 0 }; return dailyRec; }
+// ----- Daily leaderboard: a Cloudflare Worker + D1 database (see server/) -----
+// Players are anonymous: a random device ID plus the nickname they choose. The server keeps
+// each device's best score per day and checks that scores are plausible.
+const LEADERBOARD_URL = 'https://flipside-leaderboard.flipside-rush.workers.dev';
+const DAILY_KEY = 'flipside_rush_daily_eight_v1';
+let board = null, boardError = '';   // last standing for today from the server: { day, total, top, me }
+function deviceId() {
+  let id = ''; try { id = localStorage.getItem('flipside_rush_device') || ''; } catch (e) {}
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+    const a = new Uint8Array(20), abc = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    crypto.getRandomValues(a); id = Array.from(a, b => abc[b % 62]).join('');
+    try { localStorage.setItem('flipside_rush_device', id); } catch (e) {}
+  }
+  return id;
+}
+const playerName = () => { try { return localStorage.getItem('flipside_rush_name') || ''; } catch (e) { return ''; } };
+async function boardCall(day, body) {
+  const res = await fetch(`${LEADERBOARD_URL}/daily/${day}` + (body ? '' : `?device=${deviceId()}`),
+    body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(data.message || 'The leaderboard is not reachable right now.'); err.code = data.error; throw err; }
+  return data;
+}
+// Sends today's best run if it has not been sent yet. Returns an error code, or '' when done.
+async function submitBest() {
+  const r = dailyToday(), name = playerName();
+  if (MODE !== 'game' || !name || !r.run || r.run.sent) return '';
+  try {
+    board = await boardCall(r.n, { device: deviceId(), name, score: r.run.score, progress: r.run.progress, stage: r.run.stage, duration: r.run.duration });
+    boardError = ''; r.run.sent = true; writeStore(DAILY_KEY, r); syncUI(); renderBoard(); return '';
+  } catch (e) { return e.code || 'offline'; }
+}
+function renderBoard() {
+  const list = document.getElementById('board-list'); if (!list) return;
+  const r = dailyToday(), sub = document.getElementById('board-sub');
+  document.getElementById('board-title').textContent = `Daily #${r.n} leaderboard`;
+  list.replaceChildren();
+  if (!board || board.day !== r.n) { sub.textContent = boardError || 'Loading…'; return; }
+  sub.textContent = board.total ? `${board.total} player${board.total === 1 ? '' : 's'} today` + (board.me ? ` · you are #${board.me.rank}` : playerName() ? '' : ' · pick a name to join') : 'No scores yet today. Be the first!';
+  const row = (e, cls = '') => {
+    const li = document.createElement('li'); if (cls) li.className = cls;
+    for (const [c, v] of [['rank', '#' + e.rank], ['name', e.name], ['score', e.score], ['stage', 'Stage ' + stageLabel(e.stage)]]) {
+      const span = document.createElement('span'); span.className = c; span.textContent = v; li.append(span);   // names are player text: never HTML
+    }
+    list.append(li);
+  };
+  for (const e of board.top) row(e, e.me ? 'me' : '');
+  if (board.me && !board.top.some(e => e.me)) { const gap = document.createElement('li'); gap.className = 'gap'; gap.textContent = '⋯'; list.append(gap); row(board.me, 'me'); }
+}
+async function openBoard() {
+  showPanel('board'); boardError = ''; renderBoard();
+  if (dailyToday().run && !dailyToday().run.sent) await submitBest();
+  try { board = await boardCall(dailyToday().n); } catch (e) { boardError = e.code ? e.message : 'The leaderboard needs an internet connection.'; }
+  renderBoard(); syncUI();
+}
+function showPanel(name) {
+  previousFocus = document.activeElement; openDialog = name;
+  if (state === 'play') setPaused(true);
+  document.getElementById(name + '-panel').hidden = false; syncUI();
+  (document.getElementById(name === 'name' ? 'name-input' : 'board-close') || {}).focus?.({ preventScroll: true });
+}
+function openNamePanel(message = '') {
+  document.getElementById('name-input').value = playerName();
+  document.getElementById('name-error').textContent = message;
+  showPanel('name');
+}
+function setupBoardUI() {
+  if (MODE !== 'game' || document.getElementById('board-panel')) return;
+  const card = document.getElementById('daily');
+  const btn = document.createElement('button'); btn.id = 'daily-board'; btn.textContent = 'Leaderboard';
+  card.insertBefore(btn, document.getElementById('daily-share'));
+  document.body.insertAdjacentHTML('beforeend', `
+<section id="board-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="board-title" hidden><div class="panel">
+  <button class="close-panel" id="board-close-top" aria-label="Close leaderboard">×</button>
+  <h1 id="board-title">Today's leaderboard</h1><p id="board-sub"></p><ol id="board-list"></ol>
+  <footer><button id="board-name">Change name</button><button id="board-close" class="primary">Done</button></footer>
+</div></section>
+<section id="name-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="name-title" hidden><div class="panel">
+  <h1 id="name-title">Join the daily leaderboard</h1><p>Pick a name to show next to your daily scores. No account needed.</p>
+  <form id="name-form"><input id="name-input" maxlength="16" autocomplete="nickname" spellcheck="false" aria-describedby="name-error" placeholder="Your name">
+  <p id="name-error" role="alert"></p>
+  <footer><button type="button" id="name-skip">Not now</button><button type="submit" class="primary">Save</button></footer></form>
+</div></section>`);
+  btn.onclick = () => { audio(); openBoard(); };
+  document.getElementById('board-close').onclick = closeDialog;
+  document.getElementById('board-close-top').onclick = closeDialog;
+  document.getElementById('board-name').onclick = () => { closeDialog(); openNamePanel(); };
+  document.getElementById('name-skip').onclick = closeDialog;
+  document.getElementById('name-form').onsubmit = async e => {
+    e.preventDefault();
+    const input = document.getElementById('name-input'), err = document.getElementById('name-error');
+    const name = input.value.normalize('NFKC').replace(/\s+/g, ' ').trim();
+    if (!/^[\p{L}\p{N} _.\-]{2,16}$/u.test(name)) { err.textContent = 'Use 2-16 letters, numbers, spaces, . _ or -.'; return; }
+    const old = playerName();
+    try { localStorage.setItem('flipside_rush_name', name); } catch (e2) {}
+    const r = dailyToday(); if (r.run && old !== name) r.run.sent = false;   // a new name is sent with today's best
+    const code = await submitBest();
+    if (code === 'name') { try { localStorage.setItem('flipside_rush_name', old); } catch (e2) {} err.textContent = 'That name is not allowed. Please choose another.'; return; }
+    closeDialog(); if (code && code !== 'name') notify('Name saved. Your score will be sent when the leaderboard is reachable.');
+    else if (board && board.me) notify(`You are #${board.me.rank} of ${board.total} today.`);
+  };
+}
+
 function shareText() {
   const r = dailyToday(), st = r.stage || 1;
   let row = ''; for (let k = 1; k <= Math.max(WORLDS.length, st); k++) row += k <= st ? WORLD_EMOJI[worldOf(k)] : '\u2B1B';
-  return `Flipside Rush Daily #${r.n}\n${row}\n${r.best} pts \u00b7 Stage ${stageLabel(st)}\n${GAME_URL}`;
+  const rank = board && board.day === r.n && board.me ? ` \u00b7 #${board.me.rank} of ${board.total}` : '';
+  return `Flipside Rush Daily #${r.n}\n${row}\n${r.best} pts \u00b7 Stage ${stageLabel(st)}${rank}\n${GAME_URL}`;
 }
 let genSeed = 1, noticeTimer = 0, worldChallengeStage = 0;
 const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)) / (G * 0.82);
@@ -180,8 +284,9 @@ function syncUI() {
   if (dc && !dc.hidden) {
     const r = dailyToday();
     document.getElementById('daily-title').textContent = onDead ? `Daily #${r.n} \u00b7 today's best ${r.best}` : `Daily challenge #${r.n}`;
-    document.getElementById('daily-sub').textContent = onDead ? 'Tap the game to try again. Same course all day.'
-      : r.best ? `Today's best: ${r.best} \u00b7 Stage ${stageLabel(r.stage)}` : 'Same course for everyone today. Unlimited tries.';
+    const rank = board && board.day === r.n && board.me ? `#${board.me.rank} of ${board.total} today` : '';
+    document.getElementById('daily-sub').textContent = onDead ? (rank ? rank + ' \u00b7 tap the game to try again' : 'Tap the game to try again. Same course all day.')
+      : r.best ? `Today's best: ${r.best} \u00b7 Stage ${stageLabel(r.stage)}` + (rank ? ' \u00b7 ' + rank : '') : 'Same course for everyone today. Unlimited tries.';
     document.getElementById('daily-share').hidden = !(r.best > 0);
     document.getElementById('daily-share').className = onDead ? 'primary' : '';
     document.getElementById('daily-menu').hidden = !onDead;
@@ -209,6 +314,7 @@ function showDialog(name) {
 }
 function closeDialog() {
   document.getElementById('settings-panel').hidden = true; document.getElementById('goals-panel').hidden = true; document.getElementById('share-panel').hidden = true;
+  for (const id of ['board-panel', 'name-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
   openDialog = ''; syncUI();
   if (paused) document.getElementById('resume-button').focus();
   else if (previousFocus?.isConnected) previousFocus.focus();
@@ -887,7 +993,13 @@ function die(byCrush, hit = null) {
   burst(cx, cy, 25, 0, 300, 0.7, 3);
   rings.push({ x: cx, y: cy, r: 10, life: 0.6, max: 0.6, hue: hueNow() });
   sfx.die();
-  if (daily&&!practice) { const r=dailyToday(); if (score > r.best) { r.best=score; r.stage=shownStage; newBest=score>0; writeStore('flipside_rush_daily_eight_v1',r); } }
+  if (daily&&!practice) { const r=dailyToday(); if (score > r.best) { r.best=score; r.stage=shownStage; newBest=score>0;
+      r.run = { score, progress, stage: shownStage, duration: Math.max(3, Math.round(runStats.real || 0)), sent: false }; writeStore(DAILY_KEY,r); }
+    if (MODE === 'game' && r.run && !r.run.sent) {
+      let asked = false; try { asked = localStorage.getItem('flipside_rush_name_asked') === '1'; } catch (e) {}
+      if (playerName()) submitBest();
+      else if (!asked) { try { localStorage.setItem('flipside_rush_name_asked', '1'); } catch (e) {} setTimeout(() => { if (state === 'dead' && !openDialog) openNamePanel(); }, 1100); }
+    } }
   if (!practice&&!daily&&score > best) { best = score; bestStage = shownStage; newBest = score > 0; try { localStorage.setItem('flipside_best', best); localStorage.setItem('flipside_rush_best_stage', bestStage); } catch (e) {} }
   if (navigator.vibrate) navigator.vibrate(60);
   syncUI();
@@ -2297,6 +2409,7 @@ let last = performance.now();
 function frame(nowMs) {
   const dt = Math.min(1 / 30, (nowMs - last) / 1000);
   last = nowMs;
+  if (state === 'play' && !paused && runStats) runStats.real = (runStats.real || 0) + dt;
   if (MODE === 'music') { if (!paused) { t += dt; beatPos += dt * bpm / 60; mixWorld(worldNow()); music(); } }   // soundtrack only
   else {
     if (tip && !paused) { tip.life -= dt; if (tip.life <= 0 || state !== 'play') tip = null; }
@@ -2313,6 +2426,7 @@ function previewWorld(st) {
 }
 window.Flipside = { previewWorld, toggleMute, audio, isMuted: () => muted, setMuted: v => { muted = v; applyAudioSettings(); syncUI(); } };
 
+setupBoardUI();
 reset();
 initUI();
 render();

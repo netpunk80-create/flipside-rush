@@ -13,7 +13,8 @@ Ideas discussed during development but not built yet, roughly in order of intere
 ## Social and retention
 
 - **Ghost run.** A faint replay of your best run (or today's daily best) plays alongside you.
-- **Real leaderboard.** Daily and all-time scores shared between players. Needs a small server or hosted database.
+- **Replay verification for the leaderboard.** The daily course is identical for everyone, so the game can send its tap times and the server replays them to confirm the score. Do this before a public launch.
+- **All-time leaderboard.** Harder to keep fair than the daily, because normal runs are not on a shared course.
 - **Install as an app.** Home screen icon, offline play, and full screen (a web app manifest and service worker).
 
 ## Worlds and art
@@ -24,6 +25,7 @@ Ideas discussed during development but not built yet, roughly in order of intere
 
 ## Done
 
+- **Daily leaderboard** on Cloudflare with basic checks (see `server/README.md`).
 - **Four more worlds:** Sky Ruins, Jungle Ruins, Space Station, and Candy Factory are now stages 5–8, each with themed graphics, characters, pickups, songs, and effects. See `EIGHT-WORLDS.md`.
 - **Upright scenery** in vertical play, and **branching coral** in the Deep Sea (see `ART-POLISH.md`).
 - **Near misses** (built as a flat +3 per near miss rather than a stacking multiplier; see RUSH-UPDATE.md).
