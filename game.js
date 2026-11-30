@@ -73,7 +73,7 @@ try { bestStage = +(localStorage.getItem('flipside_rush_best_stage') || 0); } ca
 let muted = false;
 try { best = +localStorage.getItem('flipside_best') || 0; muted = localStorage.getItem('flipside_mute') === '1'; } catch (e) {}
 let player, obs, orbs, parts, popups, rings, trail;
-let side, genEnd, beatPos, bpm, step, hh, push, cTop, cBot;
+let side, genEnd, beatPos, bpm, step, hh, push, cTop, cBot, lastPlannedMid = false;
 let shake, deadT, flash, buffer, bgOff = 0, t = 0, scorePop = 0, orbFlash = 0;
 
 // ---------- Preferences, progress, and run helpers ----------
@@ -124,6 +124,8 @@ const dailyNumber = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.
 // Reseeded at every stage so the course stays identical even though players reach each stage at different moments.
 function dailySeed(n, st) { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(st + 0x27d4eb2f, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) || 1; }
 let daily = false, dailyN = dailyNumber(), dailyRec = readStore('flipside_rush_daily_eight_v1', {});
+// The record for daily #n: today's, or a stand-alone one for a run that started before midnight.
+function dailyFor(n) { if (dailyRec.n === n) return dailyRec; if (n === dailyNumber()) return dailyToday(); return { n, best: 0, stage: 1, tries: 0, past: true }; }
 function dailyToday() { const n = dailyNumber(); if (dailyRec.n !== n) dailyRec = { n, best: 0, stage: 1, tries: 0 }; return dailyRec; }
 // ----- Daily leaderboard: a Cloudflare Worker + D1 database (see server/) -----
 // Players are anonymous: a random device ID plus the nickname they choose. The server keeps
@@ -149,12 +151,12 @@ async function boardCall(day, body) {
   return data;
 }
 // Sends today's best run if it has not been sent yet. Returns an error code, or '' when done.
-async function submitBest() {
-  const r = dailyToday(), name = playerName();
+async function submitBest(r = dailyToday()) {
+  const name = playerName();
   if (MODE !== 'game' || !name || !r.run || r.run.sent) return '';
   try {
     board = await boardCall(r.n, { device: deviceId(), name, score: r.run.score, progress: r.run.progress, stage: r.run.stage, duration: r.run.duration });
-    boardError = ''; r.run.sent = true; writeStore(DAILY_KEY, r); syncUI(); renderBoard(); return '';
+    boardError = ''; r.run.sent = true; if (!r.past) writeStore(DAILY_KEY, r); syncUI(); renderBoard(); return '';
   } catch (e) { return e.code || 'offline'; }
 }
 function renderBoard() {
@@ -382,7 +384,7 @@ function checkTips() {
   if (!found) return;
   tipsSeen[found.id] = 1; writeStore('flipside_rush_tips_v1', tipsSeen);
   tip = { ...found, life: TIP_TIME };
-  if (ac && !muted) { const n = ac.currentTime; osc('sine', 880, 880, n, 0.25, 0.06, master); osc('sine', 1320, 1320, n + 0.08, 0.3, 0.05, master); }
+  if (ac && !muted) { const n = ac.currentTime; osc('sine', 880, 880, n, 0.25, 0.06, sfxBus); osc('sine', 1320, 1320, n + 0.08, 0.3, 0.05, sfxBus); }
 }
 function beginTutorial() {
   closeDialog(); paused = false; reset(); state = 'play'; practice = true; tutorial = {phase:0,waiting:true,since:t};
@@ -461,7 +463,7 @@ function reset() {
   if (ac && musicBus) { musicBus.gain.cancelScheduledValues(ac.currentTime); musicBus.gain.setTargetAtTime(0.55, ac.currentTime, 0.05); }
   player = { y: CY + HH0 - PS, vy: 0, g: 1, grounded: true, rot: 0, rotT: 0, sq: 0 };
   obs = []; orbs = []; parts = []; popups = []; rings = []; trail = [];
-  score = 0; progress = 0; newBest = false; crushed = false; side = 1;
+  score = 0; progress = 0; newBest = false; crushed = false; side = 1; lastPlannedMid = false;
   genEnd = 3; beatPos = 0; bpm = 115; step = 0;
   hh = HH0; push = 0; cTop = CY - hh; cBot = CY + hh;
   shake = 0; deadT = 0; flash = 0; buffer = 0; scorePop = 0; orbFlash = 0; banner = null; dust = [];
@@ -506,7 +508,7 @@ function planNext() {
     if(intent==='flip') {
       gap=clr+tf+react;
       // never right after a floating hazard: it would block the flip the switch demands
-      if(!opening&&st>=3&&generated%7===5&&!(obs.length&&obs[obs.length-1].type==='mid')) {
+      if(!opening&&st>=3&&generated%7===5&&!lastPlannedMid) {
         o.sw=true;gap+=tf+0.4*bp;
       }
       if(genRandom()<0.35) {
@@ -526,7 +528,7 @@ function planNext() {
   // A surface orb after at most two walls supplies a reachable recovery route.
   if(orb) dryWalls=0;
   if(o.type==='wall'&&dryWalls>=6) {orbs.push({b:o.b+o.wb*0.5,pos:side,got:false,safe:true});dryWalls=0;}
-  obs.push(o);genEnd=o.b+o.wb;generated++;
+  obs.push(o);genEnd=o.b+o.wb;generated++;lastPlannedMid=o.type==='mid';
 }
 
 const sx = b => PX + PS / 2 + (b - beatPos) * PPB;
@@ -954,6 +956,8 @@ function flip() {
 
 function startTransition(st) {
   recordStage(st);patternQueue=[];currents=[];dryWalls=0;freshSide=true;
+  // A new stage plans from a clean slate, so a daily stage is identical for everyone however the last one ended.
+  side=1;lastPlannedMid=false;
   if(daily){genSeed=dailySeed(dailyN,st);generated=0;}
   tr = { t: 0, to: st, from: shownStage, orbs: stageOrbs, secs: Math.round(t - stageT0), swapped: false, warped: false };
   // clear everything ahead of the player into sparkles
@@ -993,11 +997,12 @@ function die(byCrush, hit = null) {
   burst(cx, cy, 25, 0, 300, 0.7, 3);
   rings.push({ x: cx, y: cy, r: 10, life: 0.6, max: 0.6, hue: hueNow() });
   sfx.die();
-  if (daily&&!practice) { const r=dailyToday(); if (score > r.best) { r.best=score; r.stage=shownStage; newBest=score>0;
-      r.run = { score, progress, stage: shownStage, duration: Math.max(3, Math.round(runStats.real || 0)), sent: false }; writeStore(DAILY_KEY,r); }
+  // dailyN is the day this run started, so a run that crosses midnight counts for that day.
+  if (daily&&!practice) { const r=dailyFor(dailyN); if (score > r.best) { r.best=score; r.stage=shownStage; newBest=score>0;
+      r.run = { score, progress, stage: shownStage, duration: Math.max(3, Math.round(runStats.real || 0)), sent: false }; if (!r.past) writeStore(DAILY_KEY,r); }
     if (MODE === 'game' && r.run && !r.run.sent) {
       let asked = false; try { asked = localStorage.getItem('flipside_rush_name_asked') === '1'; } catch (e) {}
-      if (playerName()) submitBest();
+      if (playerName()) submitBest(r);
       else if (!asked) { try { localStorage.setItem('flipside_rush_name_asked', '1'); } catch (e) {} setTimeout(() => { if (state === 'dead' && !openDialog) openNamePanel(); }, 1100); }
     } }
   if (!practice&&!daily&&score > best) { best = score; bestStage = shownStage; newBest = score > 0; try { localStorage.setItem('flipside_best', best); localStorage.setItem('flipside_rush_best_stage', bestStage); } catch (e) {} }
@@ -1147,7 +1152,7 @@ function update(dt) {
       }
       if (!o.passed && r.x + r.w < PX) {
         o.passed = true; sfx.point(progress + 1);
-        if (o.near) { runStats.near = (runStats.near || 0) + 1; (runStats.nearKinds = runStats.nearKinds || {})[o.near] = (runStats.nearKinds[o.near] || 0) + 1; if (play()) { osc('triangle', 1100, 1650, now(), 0.14, 0.07, master); osc('sine', 1650, 2200, now() + 0.06, 0.16, 0.05, master); } }
+        if (o.near) { runStats.near = (runStats.near || 0) + 1; (runStats.nearKinds = runStats.nearKinds || {})[o.near] = (runStats.nearKinds[o.near] || 0) + 1; if (play()) { osc('triangle', 1100, 1650, now(), 0.14, 0.07, sfxBus); osc('sine', 1650, 2200, now() + 0.06, 0.16, 0.05, sfxBus); } }
         addPoint(PX + PS / 2, p.g === 1 ? p.y - 16 : p.y + PS + 16, o.near ? '+3 ' + o.near.toUpperCase() + '!' : '+1', o.near ? 3 : 1);
       }
     }

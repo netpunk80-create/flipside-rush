@@ -145,3 +145,13 @@ Checks after the move: all three pages on five screen sizes with no errors, fair
 - Works on the public GitHub Pages site. The Claude preview link cannot reach outside servers, so it shows the leaderboard as unavailable.
 
 Checks: server API (valid, best-only, three kinds of implausible score, rude name, other-site requests refused, device IDs never returned), and the full in-game flow against the live server: name prompt, rude name rejected, rank on the daily card, board, and share text. Test entries were deleted afterwards.
+
+## Tester fixes
+
+Three issues reported by a tester, each reproduced before fixing:
+
+- **Daily layouts could mirror after a warp.** The stage seed reset, but the generator's last safe side carried over, and the switching-wall check looked at whatever obstacle was left on screen. Every stage now starts from a clean generator state (`side`, last planned obstacle). Test: two players forced into different sides before the first warp matched 1 of 9 stage-2 obstacles before the fix and 9 of 9 after.
+- **A run crossing midnight saved to the next day's daily.** Results now belong to the day the run started (`dailyFor(dailyN)`), both in local records and on the leaderboard (which still accepts yesterday). Test: a Daily #2 run crossing midnight was saved and sent as #3 before the fix and as #2 after.
+- **Tip and near-miss chimes ignored the effects volume.** They now play through the effects channel like every other sound.
+
+Because of the first fix, today's daily course from stage 2 onward differs slightly from runs made before this update.
