@@ -114,7 +114,7 @@ Also fixed: switching walls start in stage 3, but the arrival tip mentioning the
 
 - **+3 instead of +1** for an obstacle passed with a near miss:
   - **Late flip:** flipping off the wall's own surface so late that you are still in the air, or landed less than 0.12 s earlier, when the wall reaches you.
-  - **Close pass:** clearing a wall tip or floating block by under 10 px (hitbox) while flipping.
+  - **Close pass:** clearing a wall tip or floating block by under 10 px (hitbox) while flipping. Labelled **EARLY** if the flip began while the obstacle was already beside you (skimming its back corner on the way out), otherwise **CLOSE**.
   - Riding a surface past a wall never counts; the game always leaves at least 18 px there.
 - **Score and progress are separate.** `progress` (obstacles passed plus orbs) drives stages, tempo, and difficulty exactly as `score` used to; `score` is the points shown, shared, and saved as your best. The title screen's best stage is stored on its own (`flipside_rush_best_stage`).
 - Gold "+3 LATE!" / "+3 CLOSE!" pops with a bright two-note sound; the game-over screen counts near misses.

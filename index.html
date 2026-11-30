@@ -1033,16 +1033,17 @@ function update(dt) {
         }
         if (hit) { die(false,{...r,type:o.motion==='pendulum'?'pendulum':o.type,world}); return; }
       }
-      // Near misses pay 3: a close pass while flipping, or a late flip off this wall's surface.
-      // Riding a surface past a wall never counts (the game always leaves a gap there).
+      // Near misses pay 3. LATE: a last-moment flip off this wall's own surface. CLOSE: skimming it
+      // while flipping before it reached you. EARLY: flipping while it was still beside you and
+      // skimming its back corner on the way out. Riding a surface past a wall never counts.
       if (!r.off && !o.passed && !o.near && ax < r.x + r.w && ax + aw > r.x) {
-        if (!p.grounded) { const gap = Math.max(r.y - (ay + ah), ay - (r.y + r.h)); if (gap >= 0 && gap < 10) o.near = 'close'; }
-        if (!o.entered) { o.entered = true; if (o.type === 'wall' && p.flipFrom === (o.floor ? 1 : -1) && (!p.grounded || t - p.landT < 0.12)) o.near = 'late'; }
+        if (!o.entered) { o.entered = true; o.enterT = t; if (o.type === 'wall' && p.flipFrom === (o.floor ? 1 : -1) && (!p.grounded || t - p.landT < 0.12)) o.near = 'late'; }
+        if (!o.near && !p.grounded) { const gap = Math.max(r.y - (ay + ah), ay - (r.y + r.h)); if (gap >= 0 && gap < 10) o.near = p.flipT >= o.enterT ? 'early' : 'close'; }
       }
       if (!o.passed && r.x + r.w < PX) {
         o.passed = true; sfx.point(progress + 1);
-        if (o.near) { runStats.near = (runStats.near || 0) + 1; if (play()) { osc('triangle', 1100, 1650, now(), 0.14, 0.07, master); osc('sine', 1650, 2200, now() + 0.06, 0.16, 0.05, master); } }
-        addPoint(PX + PS / 2, p.g === 1 ? p.y - 16 : p.y + PS + 16, o.near ? (o.near === 'late' ? '+3 LATE!' : '+3 CLOSE!') : '+1', o.near ? 3 : 1);
+        if (o.near) { runStats.near = (runStats.near || 0) + 1; (runStats.nearKinds = runStats.nearKinds || {})[o.near] = (runStats.nearKinds[o.near] || 0) + 1; if (play()) { osc('triangle', 1100, 1650, now(), 0.14, 0.07, master); osc('sine', 1650, 2200, now() + 0.06, 0.16, 0.05, master); } }
+        addPoint(PX + PS / 2, p.g === 1 ? p.y - 16 : p.y + PS + 16, o.near ? '+3 ' + o.near.toUpperCase() + '!' : '+1', o.near ? 3 : 1);
       }
     }
     const pcx = PX + PS / 2, pcy = p.y + PS / 2;
@@ -2094,7 +2095,7 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ progress, near: runStats ? runStats.near || 0 : 0, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
+window.__fs = () => ({ progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
   orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();
 </script>

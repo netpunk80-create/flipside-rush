@@ -12,7 +12,7 @@ A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, 
 - **Floating blocks** only hurt you while you are mid-flip.
 - **Switching walls** (dashed outline) jump to the other side just before they reach you. Watch the ghost outline.
 - **The corridor slowly closes in.** Collect orbs to push it back open, or get crushed.
-- **Near misses pay 3 points instead of 1:** flip off a wall's surface at the last moment (**+3 LATE!**), or clear a wall tip or floating block by a hair while flipping (**+3 CLOSE!**). Riding a surface past a wall never counts. Stages and speed follow obstacles and orbs passed, so bonus points raise your score without speeding up the game.
+- **Near misses pay 3 points instead of 1:** flip off a wall's surface at the last moment (**+3 LATE!**), skim something you flipped toward before it reached you (**+3 CLOSE!**), or flip while an obstacle is still beside you and skim its back corner on the way out (**+3 EARLY!**). Riding a surface past a wall never counts. Stages and speed follow obstacles and orbs passed, so bonus points raise your score without speeding up the game.
 - **M** toggles sound.
 - **P**, **Escape**, or the **Pause** button pauses and resumes. Switching away pauses automatically.
 - **Settings** offers separate music/effect volume and reduced motion. **Goals** unlocks optional trails.
