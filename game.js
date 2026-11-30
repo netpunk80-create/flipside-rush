@@ -239,10 +239,11 @@ function shareText() {
 let genSeed = 1, noticeTimer = 0, worldChallengeStage = 0;
 const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)) / (G * 0.82);
 // Sea currents change gravity by this fraction while you are mid-flip: flips with the flow are
-// quicker, flips against it clearly slower. Walls reached against the flow get room for the slow flip.
+// quicker, flips against it clearly slower. Walls reached against the flow get just enough room for
+// the slow flip plus reaction time, so you must commit early.
 const CURRENT_PUSH = 0.5;
 const flipTimeAt = f => (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * f * TRAVEL)) / (G * f);
-const AGAINST_TFLIP = flipTimeAt((1 - CURRENT_PUSH) * 0.9);
+const AGAINST_TFLIP = flipTimeAt(1 - CURRENT_PUSH);
 let currentZone = null;   // the current being planned; it grows to cover its walls
 function genRandom() { genSeed = (Math.imul(genSeed,1664525) + 1013904223) >>> 0; return genSeed / 4294967296; }
 function notify(message) {
@@ -515,7 +516,7 @@ function planNext() {
     o={type:'wall',wb:0.25+genRandom()*(opening?0.12:0.35),frac:(opening?0.32:0.34)+genRandom()*(opening?0.12:0.32),floor:safe===-1,safe};
     if(intent==='curflip') {
       const against=currentZone&&currentZone.dir!==safe;   // the flow pushes away from the surface you are heading for
-      gap=clr+(against?AGAINST_TFLIP*bp+0.15*bp:tf)+react;
+      gap=clr+(against?AGAINST_TFLIP*bp+0.04*bp:tf)+react;
     } else if(intent==='flip') {
       gap=clr+tf+react;
       // never right after a floating hazard: it would block the flip the switch demands
