@@ -48,7 +48,7 @@ const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
 const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
-const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'swinging gears cross the middle · surfaces stay clear',5:'sun pendulums cross the middle · stay on a surface',6:'watch the swinging idols between the roots',7:'let orbital cargo drift past before you flip',8:'keep clear of the spinning gobstoppers'};
+const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'pistons slam on the beat · flip between slams',5:'sun pendulums cross the middle · stay on a surface',6:'watch the swinging idols between the roots',7:'let orbital cargo drift past before you flip',8:'keep clear of the spinning gobstoppers'};
 // warp timeline (seconds): card 0-1.4, warp 1.4-2.4, whiteout peak 2.4 (world swaps), title 2.4-4.2
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
@@ -244,7 +244,12 @@ const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)
 const CURRENT_PUSH = 0.65;
 const flipTimeAt = f => (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * f * TRAVEL)) / (G * f);
 const AGAINST_TFLIP = flipTimeAt(1 - CURRENT_PUSH);
-let currentZone = null;   // the current being planned; it grows to cover its walls
+let currentZone = null;
+// Factory piston gauntlet: ceiling pistons slam at cycle beat 0, floor pistons at beat 2 (cycle of 4 beats,
+// counted on the music's beat). Each slam lasts PRESS_OUT beats, leaving ~1.45 beats to flip across.
+const PRESS_CYCLE = 4, PRESS_OUT = 0.55, PRESS_LEN = 6;
+const pressPhase = (o, beat = beatPos) => (((beat - o.pressAt) % PRESS_CYCLE) + PRESS_CYCLE) % PRESS_CYCLE;
+const pressExt = (o, beat) => { const ph = pressPhase(o, beat); return ph < 0.06 ? ph / 0.06 : ph < 0.4 ? 1 : ph < PRESS_OUT ? (PRESS_OUT - ph) / (PRESS_OUT - 0.4) : 0; };   // the current being planned; it grows to cover its walls
 function genRandom() { genSeed = (Math.imul(genSeed,1664525) + 1013904223) >>> 0; return genSeed / 4294967296; }
 function notify(message) {
   const el = document.getElementById('notice'); el.textContent = message; el.hidden = false;
@@ -363,8 +368,8 @@ function lessonPhase(phase) {
 const TIPS = {
   switch: ['Switching wall', 'Dashed walls jump to the other side. Watch the ghost outline.'],
   mid: ['Floating block', 'Floating blocks only hit you mid-flip. Stay on a surface to pass.'],
+  piston: ['Pistons', 'Ceiling and floor pistons take turns slamming on the beat. Flip between slams to the quiet side.'],
   rockfall: ['Cracked rock', 'Glowing cracks mean it will drop to the far side. Ride the side it hangs from. Solid rocks stay put.'],
-  pendulum: ['Swinging gear', 'Gears swing through the middle. Pass on a surface.'],
   temple:['Sun pendulum','Stone weights swing through the middle. Pass on a surface.'],
   idol:['Swinging idol','Let the idol pass before you cross the corridor.'],
   orbital:['Orbital cargo','Drifting cargo leaves both surfaces clear.'],
@@ -382,7 +387,7 @@ function checkTips() {
   const inView = x => x > PX + PS + 60 && x < Math.min(W - 40, PX + 620);
   let found = null;
   for (const o of obs) {
-    const id = o.rock && !o.landed ? 'rockfall' : o.blink && !o.locked ? 'blink' : o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
+    const id = o.press ? 'piston' : o.rock && !o.landed ? 'rockfall' : o.blink && !o.locked ? 'blink' : o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
     if (!id || tipsSeen[id] || !TIPS[id]) continue;
     const r = rect(o); if (r.off || !inView(r.x)) continue;
     found = { id, ref: o }; break;
@@ -494,13 +499,21 @@ function planNext() {
     let pattern;
     if(opening) pattern={name:'First steps',steps:['flip','hold','flip','detour','hold','flip']};
     else if((world!=='neon'||st>WORLDS.length)&&(worldChallengeStage!==st||genRandom()<0.32)) {
-      pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Gearworks',sky:'Sunstone passage',jungle:'Temple crossing',space:'Orbital cargo',candy:'Sweet machinery'})[world],steps:world==='cave'?['rockfall','rockfall','hold','rockfall','detour']:[world==='sea'?'current':'challenge','hold','flip','detour']};worldChallengeStage=st;
+      pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Gearworks',sky:'Sunstone passage',jungle:'Temple crossing',space:'Orbital cargo',candy:'Sweet machinery'})[world],steps:world==='cave'?['rockfall','rockfall','hold','rockfall','detour']:world==='factory'?['pistons','hold','flip','detour']:[world==='sea'?'current':'challenge','hold','flip','detour']};worldChallengeStage=st;
     }
     else pattern=PATTERNS[Math.floor(genRandom()*PATTERNS.length)];
     patternName=pattern.name;patternQueue=pattern.steps.slice();
   }
   let intent=patternQueue.shift();
   if(dryWalls>=3&&intent==='hold') intent='detour';
+  if(intent==='pistons') {
+    // The gauntlet starts one beat after a ceiling slam, so the first slam inside is the floor's (cycle beat 2).
+    // You can see the pistons pumping long before you reach them, so entry only needs a flip's worth of room.
+    let zb=Math.ceil(genEnd+clr+tf+react);while(((zb%PRESS_CYCLE)+PRESS_CYCLE)%PRESS_CYCLE!==1)zb++;
+    for(const fl of [true,false]) obs.push({type:'wall',press:true,floor:fl,pressAt:fl?2:0,b:zb,wb:PRESS_LEN,frac:0.5,passed:false,seed:genRandom()*1000,phrase:patternName});
+    for(const [db,pos] of [[1.25,-1],[3.25,1],[5.25,-1]])orbs.push({b:zb+db,pos,got:false});   // one on the quiet side of each slam
+    genEnd=zb+PRESS_LEN;side=-1;dryWalls=0;freshSide=false;lastPlannedMid=false;generated++;return;   // the last slam (floor) leaves you on the ceiling
+  }
   if(intent==='current') {
     // A current starts where the last obstacle ends and covers the next two walls, each needing a flip:
     // one flip goes with the flow, the next against it.
@@ -565,6 +578,7 @@ function rect(o) {
   const x = sx(o.b), w = o.wb * PPB, I = cBot - cTop;
   if (o.type === 'wall') {
     const h = Math.max(0, Math.min(o.frac * I, I - PS - 14));
+    if (o.press) { const ph = pressExt(o, beatPos) * h; return { x, w, y: o.floor ? cBot - ph : cTop, h: ph }; }
     if (o.rock && !o.landed) {   // hanging, then falling to the far surface
       const k = Math.max(0, Math.min(1, (beatPos - o.dropBeat) / o.fallB)), y0 = o.final ? cTop : cBot - h, y1 = o.final ? cBot - h : cTop;
       return { x, w, y: y0 + (y1 - y0) * k * k, h };
@@ -908,6 +922,10 @@ const sfx = {
     if (!play()) return;
     const n = now(); effectTone('sine', 880, 880, n, 0.055, 0.07); effectTone('sine', 1174, 1174, n + 0.09, 0.055, 0.07);
   },
+  pistonSlam() {
+    if (!play()) return;
+    effectTone('square', 95, 55, now(), 0.12, 0.08, 700); effectSweep(3200, 900, now(), 0.06, 0.05, 'highpass');
+  },
   rockCrack() {
     if (!play()) return;
     effectTone('square', 210, 90, now(), 0.07, 0.05, 1200); effectSweep(2600, 600, now(), 0.12, 0.04);
@@ -1171,6 +1189,11 @@ function update(dt) {
       burst(r.x + r.w / 2, CY, 16, (hueNow() + 150) % 360, 260, 0.45, 3);
     }
 
+    for (const o of obs) if (o.press) {
+      const ph = pressPhase(o), x = sx(o.b), seen = x < W && x + o.wb * PPB > 0;
+      if (o.lastPh !== undefined && ph < o.lastPh && seen) { sfx.pistonSlam(); shake = Math.max(shake, 3); }
+      o.lastPh = ph;
+    }
     for (const o of obs) if (o.rock && !o.landed) {
       const seen = sx(o.b) < W && sx(o.b) + o.wb * PPB > 0;
       if (!o.dropped && beatPos >= o.dropBeat) { o.dropped = true; if (seen) sfx.rockCrack(); }
@@ -1205,7 +1228,7 @@ function update(dt) {
           const nx = Math.max(ax, Math.min(cx, ax + aw)), ny = Math.max(ay, Math.min(cy, ay + ah));
           hit = ((nx - cx) / (r.w * 0.45)) ** 2 + ((ny - cy) / (r.h * 0.45)) ** 2 < 1;
         }
-        if (hit) { die(false,{...r,type:o.motion==='pendulum'?'pendulum':o.type,world,rock:!!o.rock}); return; }
+        if (hit) { die(false,{...r,type:o.motion==='pendulum'?'pendulum':o.type,world,rock:!!o.rock,press:!!o.press}); return; }
       }
       // Near misses pay 3. LATE: a last-moment flip off this wall's own surface. CLOSE: skimming it
       // while flipping before it reached you. EARLY: flipping while it was still beside you and
@@ -1813,6 +1836,16 @@ function factoryWall(r,o,pending) {
   glow('#f6bd64',12);ctx.strokeStyle=pending?'#fff0bd':'#f3bd74';ctx.lineWidth=2;
   if(pending)ctx.setLineDash([8,6]);ctx.strokeRect(r.x+1,r.y+1,Math.max(0,r.w-2),Math.max(0,r.h-2));ctx.setLineDash([]);ctx.shadowBlur=0;
 }
+function pistonRow(r,o) {
+  // striped housing along the surface, glowing as the next slam nears, and a row of piston heads when out
+  const x0=sx(o.b),w=o.wb*PPB,hy=o.floor?cBot:cTop-12,toSlam=PRESS_CYCLE-pressPhase(o),warn=toSlam<0.75?1-toSlam/0.75:0;
+  ctx.save();ctx.beginPath();ctx.rect(x0,hy,w,12);ctx.clip();ctx.fillStyle='#1d2b2d';ctx.fillRect(x0,hy,w,12);
+  for(let x=x0-12;x<x0+w;x+=16)artPoly([[x,hy+12],[x+8,hy+12],[x+16,hy],[x+8,hy]],`rgba(${230+25*warn},${170-90*warn},70,${0.55+0.45*warn})`);ctx.restore();
+  if(warn>0){glow('#ff7a3c',8+16*warn);ctx.fillStyle=`rgba(255,120,60,${0.35*warn})`;ctx.fillRect(x0,o.floor?cBot-4:cTop,w,4);ctx.shadowBlur=0;}
+  if(r.h<1)return;
+  const n=Math.max(1,Math.round(w/46)),sw=w/n;
+  for(let k=0;k<n;k++)factoryWall({x:x0+k*sw,w:sw,y:r.y,h:r.h},o,false);
+}
 function factoryBlock(r,o) {
   ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
   factoryPanel(r.x,r.y,r.w,r.h,'#273b3e',4,'#ffc77d');
@@ -1838,11 +1871,6 @@ function robotPlayer(p) {
   ctx.fillStyle='#b0ffcf';ctx.beginPath();ctx.arc(-3,-13,1.4,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#52635d';ctx.fillRect(-8,10,6,3);ctx.fillRect(4,10,6,3);ctx.fillRect(-13,-1,3,7);
   ctx.fillStyle='#805431';ctx.fillRect(-5,5,11,2);ctx.fillStyle='#a6ffd2';ctx.fillRect(5,3,2,2);ctx.restore();
-}
-function swingingGear(r,o) {
-  ctx.save();const cx=r.x+r.w/2,cy=r.y+r.h/2;
-  ctx.strokeStyle='rgba(124,141,130,0.32)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx(o.b)+r.w/2,cTop);ctx.lineTo(cx,cy-r.h*.47);ctx.stroke();
-  glow('#ffc577',10);factoryGear(cx,cy,r.w*.48,r.h*.48,settings.reducedMotion?o.seed:beatPos*.95+o.seed,12,true);ctx.restore();
 }
 
 
@@ -2197,7 +2225,7 @@ function render() {
     } else if (world === 'sea') {
       if (o.type === 'mid') jelly(r, o); else seaWall(r, o, pending);
     } else if (world === 'factory') {
-      if(o.motion==='pendulum')swingingGear(r,o);else if (o.type === 'mid') factoryBlock(r, o); else factoryWall(r, o, pending);
+      if(o.press)pistonRow(r,o);else if (o.type === 'mid') factoryBlock(r, o); else factoryWall(r, o, pending);
     } else if(EXTRA_WORLDS[world]){if(o.type==='mid')extraMid(world,r,o);else extraWall(world,r,o,pending);
     } else {
       ctx.shadowBlur = 0;
@@ -2249,7 +2277,8 @@ function render() {
   // first-time tip: pulse a frame around the new thing
   if (tip && state === 'play') {
     let box = null;
-    if (tip.ref) { const r = rect(tip.ref); if (!r.off) box = [r.x, r.y, r.w, r.h]; }
+    if (tip.ref?.press) box = [sx(tip.ref.b), cTop, tip.ref.wb * PPB, cBot - cTop];
+    else if (tip.ref) { const r = rect(tip.ref); if (!r.off) box = [r.x, r.y, r.w, r.h]; }
     else if (tip.cur) box = [sx(tip.cur.b), cTop, tip.cur.wb * PPB, cBot - cTop];
     else box = [0, cTop, W, cBot - cTop];
     if (box) {
@@ -2421,7 +2450,7 @@ function render() {
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
     ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 140);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
-    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='pendulum'?(EXTRA_WORLDS[deathHit?.world]?'Stay on a surface to pass the moving hazard.':'Watch the swinging gear.'):deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
+    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='pendulum'?'Stay on a surface to pass the moving hazard.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
     ctx.fillText(cause,W/2,H/2-112,W-38);
     ctx.font = '700 20px system-ui, sans-serif';
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
@@ -2527,6 +2556,6 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked), rock: o.rock && !o.landed ? (o.final ? 1 : -1) : 0 })),
-  orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
+window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked), rock: o.rock && !o.landed ? (o.final ? 1 : -1) : 0, press: o.press ? { floor: o.floor, at: o.pressAt } : null, pzx: o.press ? sx(o.b) : 0, pzw: o.press ? o.wb * PPB : 0 })),
+  orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, beat: beatPos, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();

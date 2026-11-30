@@ -58,6 +58,17 @@ async function installBot(page, { chase = 1 } = {}) {
       const s = window.__fs(); if (s.state !== 'play' || s.paused) return;
       const pl = s.player; if (!pl.grounded) return;
       const x0 = s.PX, x1 = s.PX + s.PS, onFloor = pl.g === 1;
+      // Factory pistons (the game's PRESS_* values): flip off your surface before its pistons slam over you,
+      // but only when the far side stays quiet for the whole flip.
+      const presses = s.obs.filter(r => r.press); s.obs = s.obs.filter(r => !r.press);
+      if (presses.length) {
+        const bp = s.bpm / 60, Dp = s.cBot - s.cTop - s.PS, tfp = (-V + Math.sqrt(V * V + 2 * G * Dp)) / G;
+        const out = (pr, tau) => { const ph = (((s.beat + tau * bp - pr.press.at) % 4) + 4) % 4; return ph < 0.6 || ph > 3.96; };
+        const over = (pr, tau) => pr.pzx - s.speed * tau < x1 + 6 && pr.pzx + pr.pzw - s.speed * tau > x0 - 6;
+        const hits = (floor, a, b) => presses.some(pr => pr.press.floor === floor && [...Array(21)].some((_, i) => { const tau = a + (b - a) * i / 20; return over(pr, tau) && out(pr, tau); }));
+        if (hits(onFloor, 0, tfp * 0.6 + 0.12) && !hits(!onFloor, tfp * 0.4, tfp + 0.05) && !hits(onFloor, 0, 0.04)) { tap(); return; }
+        if (presses.some(pr => over(pr, 0))) return;   // inside the gauntlet the pistons decide when to flip
+      }
       // Sea currents change gravity mid-flip (the game's CURRENT_PUSH): quicker with the flow, slower against it.
       const toward = onFloor ? -1 : 1, near0 = x0 - 4, cur = (s.currents || []).find(c => c.x < x1 + 260 && c.x + c.w > near0);
       const gf = cur ? 1 + 0.65 * cur.dir * toward : 1, D = s.cBot - s.cTop - s.PS;
