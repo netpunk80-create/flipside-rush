@@ -369,6 +369,7 @@ const TIPS = {
   idol:['Swinging idol','Let the idol pass before you cross the corridor.'],
   orbital:['Orbital cargo','Drifting cargo leaves both surfaces clear.'],
   sweet:['Gobstopper','Spinning sweets cross the middle. Stay on a surface.'],
+  blink: ['Blink wall', 'It swaps sides on every beat, then locks. Watch where it settles and get to the open side.'],
   current: ['Current', 'Flips with the arrows are quick; against them, slow. Flip early against the flow.'],
   squeeze: ['Closing in', 'The walls are closing in. Grab orbs to push them back.']
 };
@@ -381,7 +382,7 @@ function checkTips() {
   const inView = x => x > PX + PS + 60 && x < Math.min(W - 40, PX + 620);
   let found = null;
   for (const o of obs) {
-    const id = o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
+    const id = o.blink && !o.locked ? 'blink' : o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
     if (!id || tipsSeen[id] || !TIPS[id]) continue;
     const r = rect(o); if (r.off || !inView(r.x)) continue;
     found = { id, ref: o }; break;
@@ -492,8 +493,8 @@ function planNext() {
   if(!patternQueue.length) {
     let pattern;
     if(opening) pattern={name:'First steps',steps:['flip','hold','flip','detour','hold','flip']};
-    else if(world!=='neon'&&(worldChallengeStage!==st||genRandom()<0.32)) {
-      pattern={name:({cave:'Rockfall',sea:'Tidal passage',factory:'Gearworks',sky:'Sunstone passage',jungle:'Temple crossing',space:'Orbital cargo',candy:'Sweet machinery'})[world],steps:[world==='sea'?'current':'challenge','hold','flip','detour']};worldChallengeStage=st;
+    else if((world!=='neon'||st>WORLDS.length)&&(worldChallengeStage!==st||genRandom()<0.32)) {
+      pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Gearworks',sky:'Sunstone passage',jungle:'Temple crossing',space:'Orbital cargo',candy:'Sweet machinery'})[world],steps:[world==='sea'?'current':'challenge','hold','flip','detour']};worldChallengeStage=st;
     }
     else pattern=PATTERNS[Math.floor(genRandom()*PATTERNS.length)];
     patternName=pattern.name;patternQueue=pattern.steps.slice();
@@ -512,9 +513,12 @@ function planNext() {
     if(intent==='challenge'){o.motion=world==='cave'?'fall':'pendulum';if(EXTRA_WORLDS[world])o.kind=EXTRA_WORLDS[world].challenge;}
     gap=clr+react+tf+0.4*bp;
   } else {
-    const safe=intent==='flip'||intent==='curflip'?-side:side;
+    const safe=intent==='blink'?(genRandom()<0.5?-1:1):intent==='flip'||intent==='curflip'?-side:side;
     o={type:'wall',wb:0.25+genRandom()*(opening?0.12:0.35),frac:(opening?0.32:0.34)+genRandom()*(opening?0.12:0.32),floor:safe===-1,safe};
-    if(intent==='curflip') {
+    if(intent==='blink') {
+      // Blink wall: swaps surfaces on every beat, then locks on a beat with just enough room to react and flip.
+      o.blink=true;o.final=o.floor;o.lead=clr+tf+react+0.2*bp;gap=clr+o.lead;
+    } else if(intent==='curflip') {
       const against=currentZone&&currentZone.dir!==safe;   // the flow pushes away from the surface you are heading for
       gap=clr+(against?AGAINST_TFLIP*bp+0.04*bp:tf)+react;
     } else if(intent==='flip') {
@@ -535,6 +539,10 @@ function planNext() {
     side=safe;dryWalls++;
   }
   o.b=Math.ceil((genEnd+gap)*2)/2;o.passed=false;o.seed=genRandom()*1000;o.phrase=patternName;
+  if(o.blink) {   // lock on a whole beat, only once you are clear of the previous obstacle
+    o.lockBeat=Math.floor(o.b-o.lead);
+    if(o.lockBeat<genEnd+clr){o.lockBeat=Math.ceil(genEnd+clr);o.b=Math.ceil((o.lockBeat+o.lead)*2)/2;}
+  }
   if(o.sw) {o.swBeat=o.b-(clr+tf+react+0.2*bp);o.floor=!o.floor;o.done=false;}
   if(intent==='curflip'&&currentZone){currentZone.wb=o.b+o.wb+0.25-currentZone.b;if(patternQueue[0]!=='curflip')currentZone=null;}
   if(orb)orbs.push({b:genEnd+orb.rel,pos:orb.pos,got:false});
@@ -891,6 +899,10 @@ const sfx = {
     if (!play()) return;
     const n = now(); effectTone('sine', 880, 880, n, 0.055, 0.07); effectTone('sine', 1174, 1174, n + 0.09, 0.055, 0.07);
   },
+  blink() {
+    if (!play()) return;
+    effectTone('sine', 1320, 1320, now(), 0.035, 0.035);
+  },
   swap() {
     if (!play()) return; duckMusic(0.32, 0.1);
     effectTone('triangle', 240, 920, now(), 0.13, 0.09, 2200); effectSweep(750, 3000, now(), 0.1, 0.045);
@@ -1140,6 +1152,15 @@ function update(dt) {
       const r = rect(o);
       sfx.swap(); shake = Math.max(shake, 5);
       burst(r.x + r.w / 2, CY, 16, (hueNow() + 150) % 360, 260, 0.45, 3);
+    }
+
+    for (const o of obs) if (o.blink && !o.locked) {
+      const lock = beatPos >= o.lockBeat, f = lock ? o.final : o.final !== (Math.ceil(o.lockBeat - beatPos) % 2 === 1);
+      if (f !== o.floor) {
+        o.floor = f; o.swT = t; const r = rect(o), seen = r.x < W && r.x + r.w > 0;
+        if (lock) { o.locked = true; if (seen) { sfx.swap(); shake = Math.max(shake, 3); burst(r.x + r.w / 2, r.y + r.h / 2, 12, (hueNow() + 150) % 360, 220, 0.4, 3); } }
+        else if (seen) sfx.blink();
+      } else if (lock) o.locked = true;
     }
 
     // collisions (slightly forgiving hitbox)
@@ -2170,6 +2191,11 @@ function render() {
       }
       ctx.stroke();
     }
+    if (o.blink && !o.locked) {
+      const gy = o.floor ? cTop : cBot - r.h;
+      ctx.shadowBlur = 0; ctx.setLineDash([4, 6]); ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `hsla(${hue},100%,70%,0.35)`; ctx.strokeRect(r.x + 1, gy + 1, r.w - 2, r.h - 2); ctx.setLineDash([]);
+    }
     if (o.swT && t - o.swT < 0.3) { ctx.shadowBlur = 0; ctx.fillStyle = `rgba(255,255,255,${(0.3 - (t - o.swT)) * 2})`; ctx.fillRect(r.x, r.y, r.w, r.h); }
   }
 
@@ -2406,7 +2432,7 @@ function render() {
       fitText(WORLD_TITLE[worldOf(tr.to)],56,(W-32)/z); glow(main, 30); ctx.fillStyle = '#fff';
       ctx.fillText(WORLD_TITLE[worldOf(tr.to)], 0, 6);
       ctx.restore(); ctx.shadowBlur = 0;
-      const tip = STAGE_TIP[tr.to] || (tr.to > WORLDS.length ? ((tr.to - 1) % WORLDS.length === 0 ? 'loop ' + (Math.floor((tr.to - 1) / WORLDS.length) + 1) + ' \u00b7 faster now' : 'faster now') : '');
+      const tip = STAGE_TIP[tr.to] || (tr.to > WORLDS.length ? ((tr.to - 1) % WORLDS.length === 0 ? 'loop ' + (Math.floor((tr.to - 1) / WORLDS.length) + 1) + ' \u00b7 faster now \u00b7 walls blink on the beat' : 'faster now') : '');
       if (tip) { fitText(tip,17,W-32,700); ctx.fillStyle = `hsl(${hue},100%,82%)`; ctx.fillText(tip, W / 2, CY + 34); }
       ctx.globalAlpha = 1;
     }
@@ -2456,6 +2482,6 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
+window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked) })),
   orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();
