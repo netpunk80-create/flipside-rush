@@ -5,7 +5,6 @@ Ideas discussed during development but not built yet, roughly in order of intere
 ## Gameplay
 
 - **Flip gate (direction reversal).** A glowing gate in the track; passing through reverses the direction of travel. Sideways, the track flows right to left. Upright, the player moves to the bottom and obstacles fall from the top. Arrives with a whoosh and a short warp-style effect, about once per stage from stage 2 or 3, landing on the beat. Fairness: guarantee time to readjust after the flip, the same way the first wall after a warp allows a full flip. Verify with the bot runs.
-- **Near-miss multiplier.** Brushing past a wall within a few pixels raises a score multiplier; playing safe resets it. Rewards risk without changing the controls.
 - **Heavy flip.** Tap to flip normally, hold to slam across twice as fast.
 - **Flip budget.** A few flips shown as dots, refilled by passing obstacles, so wasted flips matter.
 - **Mirror zones.** Stretches where tapping does nothing and gravity flips by itself on the beat.
@@ -23,6 +22,10 @@ Ideas discussed during development but not built yet, roughly in order of intere
 - **Theme picker.** Choose a world for the whole run, unlocked by reaching it.
 - **Upright scenery.** Vertical mode rotates the whole world, so scenery like the mansion windows appears sideways. Redraw backgrounds for vertical play.
 - **Branching coral** in the Deep Sea instead of a tapered shape with spots.
+
+## Done
+
+- **Near misses** (built as a flat +3 per near miss rather than a stacking multiplier; see RUSH-UPDATE.md).
 
 ## Before a public release
 

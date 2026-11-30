@@ -23,7 +23,7 @@ Run the scripts from the repository root.
 
 - `--runs 4` how many bots play at once
 - `--secs 150` how long each run may last
-- `--start 240` begin at a score (and its stage), useful for high speeds; 240 is stage 3-2
+- `--start 240` begin at this much progress (obstacles + orbs) and its stage, useful for high speeds; 240 is stage 3-2
 - `--chase 1` how often the bot goes for far-side orbs; `--chase 0` ignores orbs, to check the squeeze still crushes
 
 Suggested checks after gameplay changes:

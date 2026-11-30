@@ -21,7 +21,7 @@ function prepare(page = 'index.html', { score = 0, seeds = false } = {}) {
   const sub = (a, b) => { if (!s.includes(a)) throw new Error(`${page}: test hook not found: ${a}`); s = s.replace(a, b); };
   if (score) {
     const len = +(s.match(/const STAGE_LEN = (\d+);/) || [0, 40])[1];
-    sub('score = 0; newBest = false; crushed = false; side = 1;', `score = ${score}; newBest = false; crushed = false; side = 1;`);
+    sub('score = 0; progress = 0; newBest = false; crushed = false; side = 1;', `score = ${score}; progress = ${score}; newBest = false; crushed = false; side = 1;`);
     sub('shownStage = 1; tr = null;', `shownStage = ${Math.floor(score / len) + 1}; tr = null;`);
   }
   if (seeds) sub('obs: obs.map(o => ({ ...rect(o), type: o.type,',

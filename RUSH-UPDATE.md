@@ -109,3 +109,14 @@ The tutorial covers flipping, orbs, and walls. Everything else is now taught the
 - Works in both orientations and on the world preview page.
 
 Also fixed: switching walls start in stage 3, but the arrival tip mentioning them was on stage 4. Stage 3 now says "currents shift your flips · walls can switch sides"; stage 4 says "pendulums swing through the middle".
+
+## Near misses
+
+- **+3 instead of +1** for an obstacle passed with a near miss:
+  - **Late flip:** flipping off the wall's own surface so late that you are still in the air, or landed less than 0.12 s earlier, when the wall reaches you.
+  - **Close pass:** clearing a wall tip or floating block by under 10 px (hitbox) while flipping.
+  - Riding a surface past a wall never counts; the game always leaves at least 18 px there.
+- **Score and progress are separate.** `progress` (obstacles passed plus orbs) drives stages, tempo, and difficulty exactly as `score` used to; `score` is the points shown, shared, and saved as your best. The title screen's best stage is stored on its own (`flipside_rush_best_stage`).
+- Gold "+3 LATE!" / "+3 CLOSE!" pops with a bright two-note sound; the game-over screen counts near misses.
+
+Bot checks: a bot that flips at the last safe moment earned about 13 near misses per minute (about 85 points from 58 progress); a cautious bot that flips early earned none, and both reached the same stage. Fairness and daily-course checks unchanged.

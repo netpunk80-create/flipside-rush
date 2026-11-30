@@ -132,7 +132,7 @@ const G = 5200, FLIP_V = 380;
 const TRAVEL = 2 * HH0 - PS;
 const TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * TRAVEL)) / G; // seconds to cross full corridor
 const ORB_PUSH = 30;              // corridor half-height regained per orb
-const diff = () => 1 - Math.exp(-score / 40);
+const diff = () => 1 - Math.exp(-progress / 40);
 const STAGE_LEN = 40;
 const stageOf = s => Math.floor(s / STAGE_LEN) + 1;
 let dispHue = 190, banner = null, dust = [];
@@ -162,7 +162,9 @@ const shrinkRate = () => 5.5 + 5.5 * diff(); // px/s per side
 
 // ---------- State ----------
 let state = 'menu', crushed = false;
-let score = 0, best = 0, newBest = false;
+// score = points shown (near misses pay 3); progress = obstacles passed + orbs, which drives stages, speed and difficulty
+let score = 0, progress = 0, best = 0, newBest = false, bestStage = 0;
+try { bestStage = +(localStorage.getItem('flipside_rush_best_stage') || 0); } catch (e) {}
 let muted = false;
 try { best = +localStorage.getItem('flipside_best') || 0; muted = localStorage.getItem('flipside_mute') === '1'; } catch (e) {}
 let player, obs, orbs, parts, popups, rings, trail;
@@ -434,7 +436,7 @@ function reset() {
   if (ac && musicBus) { musicBus.gain.cancelScheduledValues(ac.currentTime); musicBus.gain.setTargetAtTime(0.55, ac.currentTime, 0.05); }
   player = { y: CY + HH0 - PS, vy: 0, g: 1, grounded: true, rot: 0, rotT: 0, sq: 0 };
   obs = []; orbs = []; parts = []; popups = []; rings = []; trail = [];
-  score = 0; newBest = false; crushed = false; side = 1;
+  score = 0; progress = 0; newBest = false; crushed = false; side = 1;
   genEnd = 3; beatPos = 0; bpm = 115; step = 0;
   hh = HH0; push = 0; cTop = CY - hh; cBot = CY + hh;
   shake = 0; deadT = 0; flash = 0; buffer = 0; scorePop = 0; orbFlash = 0; banner = null; dust = [];
@@ -450,7 +452,7 @@ const PATTERNS = [
   {name:'Thread the gap',steps:['mid','hold','flip']}
 ];
 function planNext() {
-  const st=stageOf(score), world=worldOf(st), k=diff(), bp=bpm/60;
+  const st=stageOf(progress), world=worldOf(st), k=diff(), bp=bpm/60;
   const react=(0.5-0.15*k)*bp, tf=SAFE_TFLIP*bp, clr=(PS+18)/PPB;
   const opening=st===1&&generated<6;
   if(!patternQueue.length) {
@@ -788,7 +790,7 @@ const sfx = {
   },
   stage() {
     if (!play()) return; duckMusic(0.16, 0.5);
-    const world = worldOf(stageOf(score)), base = SONGS[world].tonic;
+    const world = worldOf(stageOf(progress)), base = SONGS[world].tonic;
     effectChime([base,base + 3,base + 7,base + 12], 0.08, 0.1, 0.45, world);
   },
   milestone() {
@@ -844,6 +846,7 @@ function flip() {
     }
   }
   const p = player;
+  p.flipFrom = p.g; p.flipT = t;   // which surface this flip left (1 floor, -1 ceiling)
   p.g *= -1; p.vy = FLIP_V * p.g; p.grounded = false; buffer = 0;
   p.rotT += Math.PI;
   sfx.flip(p.g === -1);
@@ -865,17 +868,17 @@ function startTransition(st) {
   push = HH0 - hh;                              // corridor opens back to full size
 }
 
-function addPoint(x, y, label) {
+function addPoint(x, y, label, pts = 1) {
   if(tutorial)return;
-  score++; scorePop = 1;
-  popups.push({ x, y, txt: label, life: 0.6 });
-  if (score % STAGE_LEN === 0) {
-    const st = stageOf(score);
+  progress++; score += pts; scorePop = pts > 1 ? 1.6 : 1;
+  popups.push({ x, y, txt: label, life: pts > 1 ? 0.9 : 0.6, gold: pts > 1 });
+  if (progress % STAGE_LEN === 0) {
+    const st = stageOf(progress);
     startTransition(st);
     sfx.stage(); flash = 0.6; shake = Math.max(shake, 6);
     rings.push({ x: PX + PS / 2, y: player.y + PS / 2, r: 10, life: 1, max: 1, hue: hueFor(st) });
     rings.push({ x: PX + PS / 2, y: player.y + PS / 2, r: 60, life: 1.2, max: 1.2, hue: hueFor(st) });
-  } else if (score % 10 === 0) {
+  } else if (progress % 10 === 0) {
     sfx.milestone(); flash = 0.5;
     rings.push({ x: PX + PS / 2, y: player.y + PS / 2, r: 10, life: 0.8, max: 0.8, hue: hueNow() });
     popups.push({ x: W / 2, y: H / 2, txt: score + '!', life: 1, big: true });
@@ -892,7 +895,7 @@ function die(byCrush, hit = null) {
   rings.push({ x: cx, y: cy, r: 10, life: 0.6, max: 0.6, hue: hueNow() });
   sfx.die();
   if (daily&&!practice) { const r=dailyToday(); if (score > r.best) { r.best=score; r.stage=shownStage; newBest=score>0; writeStore('flipside_rush_daily_v1',r); } }
-  if (!practice&&!daily&&score > best) { best = score; newBest = score > 0; try { localStorage.setItem('flipside_best', best); } catch (e) {} }
+  if (!practice&&!daily&&score > best) { best = score; bestStage = shownStage; newBest = score > 0; try { localStorage.setItem('flipside_best', best); localStorage.setItem('flipside_rush_best_stage', bestStage); } catch (e) {} }
   if (navigator.vibrate) navigator.vibrate(60);
   syncUI();
 }
@@ -944,7 +947,7 @@ function update(dt) {
 
   if (state === 'play') {
     checkTips();
-    const target = 115 + 75 * (1 - Math.exp(-score / 120)); // steady climb toward a 190 BPM cap
+    const target = 115 + 75 * (1 - Math.exp(-progress / 120)); // steady climb toward a 190 BPM cap
     bpm += (target - bpm) * Math.min(1, dt * 2);
     const db = tutorial?.waiting ? 0 : dt * bpm / 60;
     beatPos += db; dx = db * PPB;
@@ -1030,9 +1033,16 @@ function update(dt) {
         }
         if (hit) { die(false,{...r,type:o.motion==='pendulum'?'pendulum':o.type,world}); return; }
       }
+      // Near misses pay 3: a close pass while flipping, or a late flip off this wall's surface.
+      // Riding a surface past a wall never counts (the game always leaves a gap there).
+      if (!r.off && !o.passed && !o.near && ax < r.x + r.w && ax + aw > r.x) {
+        if (!p.grounded) { const gap = Math.max(r.y - (ay + ah), ay - (r.y + r.h)); if (gap >= 0 && gap < 10) o.near = 'close'; }
+        if (!o.entered) { o.entered = true; if (o.type === 'wall' && p.flipFrom === (o.floor ? 1 : -1) && (!p.grounded || t - p.landT < 0.12)) o.near = 'late'; }
+      }
       if (!o.passed && r.x + r.w < PX) {
-        o.passed = true; sfx.point(score + 1);
-        addPoint(PX + PS / 2, p.g === 1 ? p.y - 16 : p.y + PS + 16, '+1');
+        o.passed = true; sfx.point(progress + 1);
+        if (o.near) { runStats.near = (runStats.near || 0) + 1; if (play()) { osc('triangle', 1100, 1650, now(), 0.14, 0.07, master); osc('sine', 1650, 2200, now() + 0.06, 0.16, 0.05, master); } }
+        addPoint(PX + PS / 2, p.g === 1 ? p.y - 16 : p.y + PS + 16, o.near ? (o.near === 'late' ? '+3 LATE!' : '+3 CLOSE!') : '+1', o.near ? 3 : 1);
       }
     }
     const pcx = PX + PS / 2, pcy = p.y + PS / 2;
@@ -1084,7 +1094,7 @@ function update(dt) {
 
 function land(y, surf) {
   const p = player;
-  p.y = y; p.vy = 0; p.grounded = true; p.sq = 1;
+  p.y = y; p.vy = 0; p.grounded = true; p.sq = 1; p.landT = t;
   shake = Math.max(shake, 4);
   sfx.land();
   burst(PX + PS / 2, surf, 12, hueNow(), 220, 0.4, 3);
@@ -1901,7 +1911,7 @@ function render() {
   for (const pp of popups) {
     ctx.globalAlpha = Math.min(1, pp.life * 2);
     ctx.font = pp.big ? '900 90px system-ui, sans-serif' : '700 18px system-ui, sans-serif';
-    glow(main, 14); ctx.fillStyle = '#fff';
+    glow(main, 14); ctx.fillStyle = pp.gold ? 'hsl(48,100%,68%)' : '#fff';
     if (vertical) { ctx.save(); ctx.translate(pp.x, pp.y); ctx.transform(0, 1, 1, 0, 0, 0); ctx.fillText(pp.txt, 0, 0); ctx.restore(); }
     else ctx.fillText(pp.txt, pp.x, pp.y);
   }
@@ -1921,7 +1931,7 @@ function render() {
     glow(main, 20); ctx.fillStyle = '#fff';
     ctx.fillText(score, W / 2, 36);
     ctx.shadowBlur = 0;
-    const st = tr && !tr.swapped ? tr.from : stageOf(score), prog = tr && !tr.swapped ? 1 : (score % STAGE_LEN) / STAGE_LEN;
+    const st = tr && !tr.swapped ? tr.from : stageOf(progress), prog = tr && !tr.swapped ? 1 : (progress % STAGE_LEN) / STAGE_LEN;
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(W / 2 - 50, 62, 100, 4);
     ctx.fillStyle = main; ctx.fillRect(W / 2 - 50, 62, 100 * prog, 4);
     ctx.font = '700 11px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.6)';
@@ -1976,7 +1986,7 @@ function render() {
     ctx.fillText('dodge the walls · don’t flip into floating blocks', W / 2, H / 2 + 12);
     ctx.fillStyle = 'hsl(50,100%,70%)';
     ctx.fillText('grab orbs to stop the corridor closing in', W / 2, H / 2 + 34);
-    if (best > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('BEST  ' + best + '  \u00b7  STAGE ' + stageLabel(stageOf(best)), W / 2, H / 2 + 74); }
+    if (best > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('BEST  ' + best + '  \u00b7  STAGE ' + stageLabel(bestStage || stageOf(best)), W / 2, H / 2 + 74); }
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#9eb8c9';ctx.fillText('One tap. Four worlds. Keep your space.',W/2,H/2+104);
   }
 
@@ -1996,7 +2006,7 @@ function render() {
     ctx.font = '700 20px system-ui, sans-serif';
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
     else { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(daily ? 'TODAY\'S BEST  ' + dailyToday().best : 'BEST  ' + best, W / 2, H / 2 + 20); }
-    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#a4bdcb';ctx.fillText(`${runStats.orbs} orbs · best chain ${runStats.bestChain}`,W/2,H/2+46);
+    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#a4bdcb';ctx.fillText(`${runStats.orbs} orbs · best chain ${runStats.bestChain}${runStats.near ? ' · ' + runStats.near + ' near miss' + (runStats.near === 1 ? '' : 'es') : ''}`,W/2,H/2+46);
     if (deadT > 0.22) {
       ctx.font = '600 18px system-ui, sans-serif';
       ctx.fillStyle = `hsla(${hue},100%,80%,${0.6 + 0.4 * Math.sin(t * 5)})`;
@@ -2084,7 +2094,7 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(score), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
+window.__fs = () => ({ progress, near: runStats ? runStats.near || 0 : 0, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
   orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();
 </script>
