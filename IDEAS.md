@@ -18,13 +18,14 @@ Ideas discussed during development but not built yet, roughly in order of intere
 
 ## Worlds and art
 
-- **More worlds.** Ideas from the theme brainstorm: Space Station (magnetic boots, drifting debris, oxygen canisters), Inside a Computer (data packet, chips, glitches), Bloodstream (nanobot, blood cells, medicine capsules).
+- **More worlds.** Remaining ideas from the theme brainstorm: Inside a Computer (data packet, chips, glitches), Bloodstream (nanobot, blood cells, medicine capsules).
 - **Theme picker.** Choose a world for the whole run, unlocked by reaching it.
-- **Upright scenery.** Vertical mode rotates the whole world, so scenery like the mansion windows appears sideways. Redraw backgrounds for vertical play.
-- **Branching coral** in the Deep Sea instead of a tapered shape with spots.
+- **One preview page.** Replace the ten near-identical `*-preview.html` pages with `world-preview.html` opening a world from its link, e.g. `world-preview.html#sky` (a plain `#name` works on GitHub Pages and on the Claude link).
 
 ## Done
 
+- **Four more worlds:** Sky Ruins, Jungle Ruins, Space Station, and Candy Factory are now stages 5–8, each with themed graphics, characters, pickups, songs, and effects. See `EIGHT-WORLDS.md`.
+- **Upright scenery** in vertical play, and **branching coral** in the Deep Sea (see `ART-POLISH.md`).
 - **Near misses** (built as a flat +3 per near miss rather than a stacking multiplier; see RUSH-UPDATE.md).
 
 ## Before a public release

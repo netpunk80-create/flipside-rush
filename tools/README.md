@@ -30,7 +30,7 @@ Suggested checks after gameplay changes:
 
 ```
 node tools/fairness.js
-node tools/fairness.js --start 140 --secs 120    # warp into the mansion
+node tools/fairness.js --start 140 --secs 120    # later part of Clockwork Factory
 node tools/fairness.js --start 240 --secs 120    # high speed
 node tools/fairness.js --chase 0 --runs 3        # orbs must matter
 node tools/daily-check.js
