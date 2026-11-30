@@ -16,6 +16,7 @@ A one-tap gravity-flip runner. Flip between floor and ceiling, dodge obstacles, 
 - **P**, **Escape**, or the **Pause** button pauses and resumes. Switching away pauses automatically.
 - **Settings** offers separate music/effect volume and reduced motion. **Goals** unlocks optional trails.
 - A safe tutorial runs the first time you play. Skip it or replay it from Settings.
+- **First-time tips:** the first time a new obstacle appears (switching walls, floating blocks, boulders, currents, pendulums, the squeeze), the game slows briefly and points at it. Each tip shows once; turn them off in Settings.
 - **Daily challenge:** tap **Play daily** on the title screen. Everyone gets the same course on the same date (resets at your local midnight). Play as often as you like; your best of the day is saved, and **Share** sends a result like:
 
   ```

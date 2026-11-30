@@ -95,6 +95,7 @@
   <label class="volume" for="music-volume"><span>Music <output id="music-value">100%</output></span><input id="music-volume" type="range" min="0" max="100" value="100"></label>
   <label class="volume" for="effects-volume"><span>Sound effects <output id="effects-value">100%</output></span><input id="effects-volume" type="range" min="0" max="100" value="100"></label>
   <label class="row" for="motion-setting">Reduce motion and flashes<input id="motion-setting" type="checkbox"></label>
+  <label class="row" for="tips-setting">First-time tips<input id="tips-setting" type="checkbox"></label>
   <small>Removes screen shake and warp flashes, and quiets background motion.</small>
   <div class="row"><button id="tutorial-replay">Replay tutorial</button><small>Starts a practice lesson.</small></div>
   <footer><button id="settings-close" class="primary">Done</button></footer>
@@ -154,7 +155,7 @@ const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
 const WORLD_TITLE = { neon: 'NEON GRID', cave: 'CRYSTAL CAVE', sea: 'DEEP SEA', mansion: 'HAUNTED MANSION' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
-const STAGE_TIP = { 2: 'rockfalls cross the middle · surfaces stay clear', 3: 'currents change your speed in mid-flip', 4: 'watch the pendulums · walls can switch sides' };
+const STAGE_TIP = { 2: 'rockfalls cross the middle · surfaces stay clear', 3: 'currents shift your flips · walls can switch sides', 4: 'pendulums swing through the middle' };
 // warp timeline (seconds): card 0-1.4, warp 1.4-2.4, whiteout peak 2.4 (world swaps), title 2.4-4.2
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
@@ -188,7 +189,8 @@ const clamp01 = value => typeof value === 'number' && Number.isFinite(value) ? M
 const savedSettings = readStore('flipside_rush_settings_v1', {});
 const settings = {
   music: clamp01(savedSettings?.music), effects: clamp01(savedSettings?.effects),
-  reducedMotion: typeof savedSettings?.reducedMotion === 'boolean' ? savedSettings.reducedMotion : matchMedia('(prefers-reduced-motion: reduce)').matches
+  reducedMotion: typeof savedSettings?.reducedMotion === 'boolean' ? savedSettings.reducedMotion : matchMedia('(prefers-reduced-motion: reduce)').matches,
+  tips: savedSettings?.tips !== false
 };
 const GOALS = [
   { id:'first-world', title:'Through the grid', copy:'Reach Crystal Cave.', trail:'Amber', hue:42, target:2, value:c => c.maxStage },
@@ -312,6 +314,36 @@ function lessonPhase(phase) {
     obs = [{type:'wall',b:beatPos+2.3,wb:0.36,frac:0.4,floor:false,seed:77,passed:false}]; orbs = [];
   }
 }
+// ----- First-time tips: the first time each new thing appears, slow the game and point at it -----
+const TIPS = {
+  switch: ['Switching wall', 'Dashed walls jump to the other side. Watch the ghost outline.'],
+  mid: ['Floating block', 'Floating blocks only hit you mid-flip. Stay on a surface to pass.'],
+  fall: ['Falling boulder', 'Boulders drop through the middle. The surfaces stay clear.'],
+  pendulum: ['Pendulum', 'Pendulums swing through the middle. Pass on a surface.'],
+  current: ['Current', 'Currents speed up or slow down a flip. Follow the arrows.'],
+  squeeze: ['Closing in', 'The walls are closing in. Grab orbs to push them back.']
+};
+const TIP_TIME = 2.2;                       // real seconds a tip stays up
+let tipsSeen = readStore('flipside_rush_tips_v1', {}), tip = null;
+// Game speed while a tip is up: eases down to about a third, then back. Everything slows together, so timing stays fair.
+function tipScale() { if (!tip) return 1; const k = TIP_TIME - tip.life; return 1 - 0.68 * Math.min(1, k / 0.25, tip.life / 0.5); }
+function checkTips() {
+  if (!settings.tips || tip || tutorial || tr || state !== 'play') return;
+  const inView = x => x > PX + PS + 60 && x < Math.min(W - 40, PX + 620);
+  let found = null;
+  for (const o of obs) {
+    const id = o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.motion || 'mid') : null;
+    if (!id || tipsSeen[id] || !TIPS[id]) continue;
+    const r = rect(o); if (r.off || !inView(r.x)) continue;
+    found = { id, ref: o }; break;
+  }
+  if (!found && !tipsSeen.current) for (const c of currents) if (inView(sx(c.b))) { found = { id: 'current', cur: c }; break; }
+  if (!found && !tipsSeen.squeeze && hh < 95) found = { id: 'squeeze' };
+  if (!found) return;
+  tipsSeen[found.id] = 1; writeStore('flipside_rush_tips_v1', tipsSeen);
+  tip = { ...found, life: TIP_TIME };
+  if (ac && !muted) { const n = ac.currentTime; osc('sine', 880, 880, n, 0.25, 0.06, master); osc('sine', 1320, 1320, n + 0.08, 0.3, 0.05, master); }
+}
 function beginTutorial() {
   closeDialog(); paused = false; reset(); state = 'play'; practice = true; tutorial = {phase:0,waiting:true,since:t};
   lessonPhase(0); syncUI(); applyAudioSettings(); cv.focus({preventScroll:true});
@@ -340,7 +372,7 @@ function initUI() {
   document.getElementById('goals-close').onclick = closeDialog;
   document.getElementById('settings-close-top').onclick = closeDialog;
   document.getElementById('goals-close-top').onclick = closeDialog;
-  document.getElementById('tutorial-replay').onclick = beginTutorial;
+  document.getElementById('tutorial-replay').onclick = () => { tipsSeen = {}; writeStore('flipside_rush_tips_v1', tipsSeen); beginTutorial(); };
   document.getElementById('tutorial-skip').onclick = () => finishTutorial(true);
   document.getElementById('trail-default').onclick = () => { career.equipped='';writeStore('flipside_rush_progress_v1',career);renderGoals(); };
   document.getElementById('goal-list').onclick = e => { const id=e.target.closest('[data-equip]')?.dataset.equip;if(career.unlocked.includes(id)){career.equipped=id;writeStore('flipside_rush_progress_v1',career);renderGoals();} };
@@ -349,6 +381,8 @@ function initUI() {
     document.getElementById(name+'-value').value=slider.value+'%';
     slider.oninput=()=>{settings[key]=+slider.value/100;document.getElementById(name+'-value').value=slider.value+'%';writeStore('flipside_rush_settings_v1',settings);applyAudioSettings();};
   }
+  const tipsBox=document.getElementById('tips-setting');tipsBox.checked=settings.tips;
+  tipsBox.onchange=()=>{settings.tips=tipsBox.checked;writeStore('flipside_rush_settings_v1',settings);};
   const motion=document.getElementById('motion-setting');motion.checked=settings.reducedMotion;
   motion.onchange=()=>{settings.reducedMotion=motion.checked;if(motion.checked){shake=0;flash=0;lightning=0;}writeStore('flipside_rush_settings_v1',settings);};
   addEventListener('keydown',e=>{
@@ -648,7 +682,7 @@ function music() {
   const bp = bpm / 60, n = now(), lat = ac.outputLatency || ac.baseLatency || 0;
   while (step * 0.25 < beatPos + 0.15 * bp) {
     const tm = Math.max(n, n + (step * 0.25 - beatPos) / bp - lat);
-    if (!muted) playStep(step, tm, 0.25 / bp);
+    if (!muted && !tip) playStep(step, tm, 0.25 / bp);
     step++;
   }
 }
@@ -881,6 +915,7 @@ function update(dt) {
   if (state === 'menu') bgOff = (bgOff + 63 * dt) % 60;
 
   if (state === 'play') {
+    checkTips();
     const target = 115 + 75 * (1 - Math.exp(-score / 120)); // steady climb toward a 190 BPM cap
     bpm += (target - bpm) * Math.min(1, dt * 2);
     const db = tutorial?.waiting ? 0 : dt * bpm / 60;
@@ -1756,6 +1791,19 @@ function render() {
 
   if(state==='dead'&&deathHit){ctx.shadowBlur=0;ctx.strokeStyle='#ff7d8b';ctx.lineWidth=3;ctx.strokeRect(deathHit.x-4,deathHit.y-4,deathHit.w+8,deathHit.h+8);}
 
+  // first-time tip: pulse a frame around the new thing
+  if (tip && state === 'play') {
+    let box = null;
+    if (tip.ref) { const r = rect(tip.ref); if (!r.off) box = [r.x, r.y, r.w, r.h]; }
+    else if (tip.cur) box = [sx(tip.cur.b), cTop, tip.cur.wb * PPB, cBot - cTop];
+    else box = [0, cTop, W, cBot - cTop];
+    if (box) {
+      const pad = 8 + 3 * Math.sin(t * 9), a = Math.min(1, tip.life / 0.4);
+      ctx.save(); glow('#fff', 18); ctx.strokeStyle = `rgba(255,236,150,${0.9 * a})`; ctx.lineWidth = 3; ctx.setLineDash([10, 7]);
+      ctx.strokeRect(box[0] - pad, box[1] - pad, box[2] + pad * 2, box[3] + pad * 2); ctx.restore();
+    }
+  }
+
   // orbs
   for (const o of orbs) {
     const ox = sx(o.b); if (ox > W + 20 || ox < -20) continue;
@@ -1870,6 +1918,17 @@ function render() {
     }
   }
 
+  if (tip && state === 'play') {
+    const [title, body] = TIPS[tip.id], a = Math.max(0, Math.min(1, (TIP_TIME - tip.life) / 0.2, tip.life / 0.35));
+    const y = vertical ? CY : 150, bw = Math.min(W - 24, 470), bh = 64;
+    ctx.save(); ctx.globalAlpha = a; ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(10,18,32,0.92)'; ctx.strokeStyle = 'rgba(255,224,130,0.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W / 2 - bw / 2, y - bh / 2, bw, bh, 12) : ctx.rect(W / 2 - bw / 2, y - bh / 2, bw, bh); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 13px system-ui, sans-serif'; ctx.fillStyle = 'hsl(48,100%,70%)'; ctx.fillText('NEW \u00b7 ' + title.toUpperCase(), W / 2, y - 14);
+    fitText(body, 16, bw - 24, 600); ctx.fillStyle = '#eef6ff'; ctx.fillText(body, W / 2, y + 12);
+    ctx.restore();
+  }
   ctx.shadowBlur = 0;
   if (state === 'menu') {
     overlay(0.35);
@@ -1986,7 +2045,8 @@ let last = performance.now();
 function frame(nowMs) {
   const dt = Math.min(1 / 30, (nowMs - last) / 1000);
   last = nowMs;
-  update(dt);
+  if (tip && !paused) { tip.life -= dt; if (tip.life <= 0 || state !== 'play') tip = null; }
+  update(dt * tipScale());
   render();
   requestAnimationFrame(frame);
 }
@@ -1996,7 +2056,7 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(score), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
+window.__fs = () => ({ tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(score), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
   orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 
 // Preview-only navigation. The production index.html has no stage skip controls.

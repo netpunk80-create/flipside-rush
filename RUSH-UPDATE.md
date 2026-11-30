@@ -90,3 +90,22 @@ Discovered by playtesting: with the landscape lock on, turning an Android phone 
 - **Upright layout:** with the player at the top, the score, tutorial panel, and preview-page world picker sit at the bottom. The tutorial speaks of the left and right walls, sea current labels read "CURRENT ←/→", and the preview picker drops its duplicate Sound button.
 
 Checked upright on emulated Pixel 7 and iPhone SE, sideways on Pixel 7, iPhone 13, and iPhone SE, and on desktop, across the game and both preview pages, including a warp into the Crystal Cave and the daily share flow. No errors.
+
+## First-time tips
+
+The tutorial covers flipping, orbs, and walls. Everything else is now taught the first time it appears in a real run:
+
+| Tip | When |
+|---|---|
+| Switching wall | first dashed wall on screen (stage 3 onward) |
+| Floating block | first floating block |
+| Falling boulder | first cave rockfall |
+| Current | first sea current |
+| Pendulum | first mansion pendulum |
+| Closing in | first time the corridor gets tight |
+
+- The game eases to about a third of normal speed for about two seconds, frames the new thing with a dashed outline, and shows a short label. Physics, obstacles, and the beat slow together, so the slowdown cannot cause or prevent a death; the music rests while the tip is up.
+- Each tip shows once per player (`flipside_rush_tips_v1`). **Settings → First-time tips** turns them off; **Replay tutorial** brings them back.
+- Works in both orientations and on the world preview page.
+
+Also fixed: switching walls start in stage 3, but the arrival tip mentioning them was on stage 4. Stage 3 now says "currents shift your flips · walls can switch sides"; stage 4 says "pendulums swing through the middle".

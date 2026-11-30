@@ -154,7 +154,7 @@ const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
 const WORLD_TITLE = { neon: 'NEON GRID', cave: 'CRYSTAL CAVE', sea: 'DEEP SEA', mansion: 'HAUNTED MANSION' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
-const STAGE_TIP = { 2: 'rockfalls cross the middle · surfaces stay clear', 3: 'currents change your speed in mid-flip', 4: 'watch the pendulums · walls can switch sides' };
+const STAGE_TIP = { 2: 'rockfalls cross the middle · surfaces stay clear', 3: 'currents shift your flips · walls can switch sides', 4: 'pendulums swing through the middle' };
 // warp timeline (seconds): card 0-1.4, warp 1.4-2.4, whiteout peak 2.4 (world swaps), title 2.4-4.2
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
