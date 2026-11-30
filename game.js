@@ -238,6 +238,12 @@ function shareText() {
 }
 let genSeed = 1, noticeTimer = 0, worldChallengeStage = 0;
 const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)) / (G * 0.82);
+// Sea currents change gravity by this fraction while you are mid-flip: flips with the flow are
+// quicker, flips against it clearly slower. Walls reached against the flow get room for the slow flip.
+const CURRENT_PUSH = 0.5;
+const flipTimeAt = f => (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * f * TRAVEL)) / (G * f);
+const AGAINST_TFLIP = flipTimeAt((1 - CURRENT_PUSH) * 0.9);
+let currentZone = null;   // the current being planned; it grows to cover its walls
 function genRandom() { genSeed = (Math.imul(genSeed,1664525) + 1013904223) >>> 0; return genSeed / 4294967296; }
 function notify(message) {
   const el = document.getElementById('notice'); el.textContent = message; el.hidden = false;
@@ -362,7 +368,7 @@ const TIPS = {
   idol:['Swinging idol','Let the idol pass before you cross the corridor.'],
   orbital:['Orbital cargo','Drifting cargo leaves both surfaces clear.'],
   sweet:['Gobstopper','Spinning sweets cross the middle. Stay on a surface.'],
-  current: ['Current', 'Currents speed up or slow down a flip. Follow the arrows.'],
+  current: ['Current', 'Flips with the arrows are quick; against them, slow. Flip early against the flow.'],
   squeeze: ['Closing in', 'The walls are closing in. Grab orbs to push them back.']
 };
 const TIP_TIME = 2.2;                       // real seconds a tip stays up
@@ -456,7 +462,7 @@ function initUI() {
 function reset() {
   resetMusic();
   paused=false;retryQueued=false;deathHit=null;tutorial=null;practice=false;
-  currents=[];patternQueue=[];patternName='';dryWalls=0;generated=0;worldChallengeStage=0;
+  currents=[];currentZone=null;patternQueue=[];patternName='';dryWalls=0;generated=0;worldChallengeStage=0;
   genSeed=(Math.random()*4294967296)>>>0;
   runStats={orbs:0,chain:0,bestChain:0,stageMisses:0};
   nextWarning = 0;
@@ -494,8 +500,10 @@ function planNext() {
   let intent=patternQueue.shift();
   if(dryWalls>=3&&intent==='hold') intent='detour';
   if(intent==='current') {
-    const b=Math.ceil((genEnd+clr+react)*2)/2;
-    currents.push({b,wb:1.6,dir:genRandom()<0.5?-1:1});genEnd=b+1.6;generated++;return;
+    // A current starts where the last obstacle ends and covers the next two walls, each needing a flip:
+    // one flip goes with the flow, the next against it.
+    currentZone={b:genEnd,wb:0,dir:genRandom()<0.5?-1:1};currents.push(currentZone);
+    patternQueue.unshift('curflip','curflip');generated++;return;
   }
   let o,gap,orb=null;
   if(intent==='mid'||intent==='challenge') {
@@ -503,9 +511,12 @@ function planNext() {
     if(intent==='challenge'){o.motion=world==='cave'?'fall':'pendulum';if(EXTRA_WORLDS[world])o.kind=EXTRA_WORLDS[world].challenge;}
     gap=clr+react+tf+0.4*bp;
   } else {
-    const safe=intent==='flip'?-side:side;
+    const safe=intent==='flip'||intent==='curflip'?-side:side;
     o={type:'wall',wb:0.25+genRandom()*(opening?0.12:0.35),frac:(opening?0.32:0.34)+genRandom()*(opening?0.12:0.32),floor:safe===-1,safe};
-    if(intent==='flip') {
+    if(intent==='curflip') {
+      const against=currentZone&&currentZone.dir!==safe;   // the flow pushes away from the surface you are heading for
+      gap=clr+(against?AGAINST_TFLIP*bp+0.15*bp:tf)+react;
+    } else if(intent==='flip') {
       gap=clr+tf+react;
       // never right after a floating hazard: it would block the flip the switch demands
       if(!opening&&st>=3&&generated%7===5&&!lastPlannedMid) {
@@ -524,6 +535,7 @@ function planNext() {
   }
   o.b=Math.ceil((genEnd+gap)*2)/2;o.passed=false;o.seed=genRandom()*1000;o.phrase=patternName;
   if(o.sw) {o.swBeat=o.b-(clr+tf+react+0.2*bp);o.floor=!o.floor;o.done=false;}
+  if(intent==='curflip'&&currentZone){currentZone.wb=o.b+o.wb+0.25-currentZone.b;if(patternQueue[0]!=='curflip')currentZone=null;}
   if(orb)orbs.push({b:genEnd+orb.rel,pos:orb.pos,got:false});
   // A surface orb after at most two walls supplies a reachable recovery route.
   if(orb) dryWalls=0;
@@ -955,7 +967,7 @@ function flip() {
 }
 
 function startTransition(st) {
-  recordStage(st);patternQueue=[];currents=[];dryWalls=0;freshSide=true;
+  recordStage(st);patternQueue=[];currents=[];currentZone=null;dryWalls=0;freshSide=true;
   // A new stage plans from a clean slate, so a daily stage is identical for everyone however the last one ended.
   side=1;lastPlannedMid=false;
   if(daily){genSeed=dailySeed(dailyN,st);generated=0;}
@@ -1107,7 +1119,12 @@ function update(dt) {
     if (p.grounded) p.y = p.g === 1 ? cBot - PS : cTop;
     else {
       const current=currents.find(c=>beatPos>=c.b&&beatPos<=c.b+c.wb);
-      p.vy += G * (p.g+(current?current.dir*0.12:0)) * dt;
+      p.vy += G * (p.g+(current?current.dir*CURRENT_PUSH:0)) * dt;
+      if (current) {   // feedback: a whoosh on entering, and bubbles streaming with the flow
+        if (!p.inCurrent && play()) effectSweep(current.dir > 0 ? 1400 : 380, current.dir > 0 ? 380 : 1400, now(), 0.45, 0.12, 'bandpass');
+        if (!settings.reducedMotion) parts.push({ x: PX + Math.random() * PS, y: p.y + Math.random() * PS, vx: -50, vy: current.dir * 280, life: 0.35, max: 0.35, size: 2 + Math.random() * 2, col: 'rgba(160,240,255,A)' });
+      }
+      p.inCurrent = !!current;
       p.y += p.vy * dt;
       if (p.g === 1 && p.y >= cBot - PS) land(cBot - PS, cBot);
       else if (p.g === -1 && p.y <= cTop) land(cTop, cTop);
@@ -2438,6 +2455,6 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
+window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done) })),
   orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();

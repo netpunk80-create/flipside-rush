@@ -155,3 +155,15 @@ Three issues reported by a tester, each reproduced before fixing:
 - **Tip and near-miss chimes ignored the effects volume.** They now play through the effects channel like every other sound.
 
 Because of the first fix, today's daily course from stage 2 onward differs slightly from runs made before this update.
+
+## Currents that matter
+
+Sea currents used to change gravity by only 12% mid-flip (about 0.02 s on a flip) and contained no obstacles, so they did nothing noticeable. Now:
+
+- **Stronger push:** `CURRENT_PUSH = 0.5`. A flip with the flow is about 15% quicker; against it, about 30% slower.
+- **Real obstacle stretches:** each current starts where the previous obstacle ends and covers the next two walls, both needing a flip: one with the flow, one against it.
+- **Fair by construction:** a wall reached against the flow gets room for the slow flip (`AGAINST_TFLIP`, with a safety margin), so careful flippers are never trapped; last-moment flippers lose about 0.1 s against the flow and gain some with it.
+- **Feedback:** a whoosh on entering a current and bubbles streaming with the flow while flipping inside it. The tip now reads "Flips with the arrows are quick; against them, slow. Flip early against the flow."
+- The test bot (`tools/lib.js`) accounts for currents when timing its flips.
+
+Checks: fairness runs through the Deep Sea and at loop-2 speeds had no collisions; crush rates in the sea matched the previous version within normal variation; daily course unchanged for stages 1-2.
