@@ -13,7 +13,13 @@ Ideas discussed during development but not built yet, roughly in order of intere
 ## Social and retention
 
 - **Ghost run.** A faint replay of your best run (or today's daily best) plays alongside you.
-- **Replay verification for the leaderboard.** The daily course is identical for everyone, so the game can send its tap times and the server replays them to confirm the score. Do this before a public launch.
+- **Replay verification for the leaderboard.** Today the server only checks that a score is believable; a technical cheater could still invent one that passes. With replays, the server confirms the run actually happened:
+  1. During a daily run the game records the time of each tap (a short list of numbers).
+  2. It sends the taps with the score.
+  3. The server runs the game rules without graphics on the same daily course (identical for everyone) and applies the taps at the same moments.
+  4. The score is accepted only if the replay ends with the same score.
+
+  Work involved: separate the game rules (physics, obstacle generation, scoring) from the drawing code so the server can run them; step the physics at a fixed rate instead of per screen frame so the same taps always give the same result on any device; make sure all gameplay randomness comes from the daily seed; record and send the taps; replay on the server with a time limit. No visible change for players. Do this before a public launch.
 - **All-time leaderboard.** Harder to keep fair than the daily, because normal runs are not on a shared course.
 - **Install as an app.** Home screen icon, offline play, and full screen (a web app manifest and service worker).
 
@@ -34,3 +40,4 @@ Ideas discussed during development but not built yet, roughly in order of intere
 
 - **Name check.** Search app stores and trademarks for "Flipside Rush". Another gravity-flip game is already called "Flipside", so a distinct name matters.
 - **Real-phone testing.** Performance, audio, full screen, and both orientations on physical iPhone and Android devices.
+- **Replay verification** for the daily leaderboard (see Social and retention), so strangers cannot post fake scores.
