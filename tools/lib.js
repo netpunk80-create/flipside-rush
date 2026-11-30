@@ -14,11 +14,12 @@ function args(defaults) {
   return out;
 }
 
-// Copy a game page to a temp folder, optionally starting runs at a given score
-// (and its stage) and exposing obstacle seeds through window.__fs().
+// Copy the site to a temp folder, optionally starting runs at a given progress
+// (and its stage) and exposing obstacle seeds through window.__fs(). The game code
+// lives in game.js, which every page loads, so the test hooks are applied there.
 function prepare(page = 'index.html', { score = 0, seeds = false } = {}) {
-  let s = fs.readFileSync(path.join(ROOT, page), 'utf8');
-  const sub = (a, b) => { if (!s.includes(a)) throw new Error(`${page}: test hook not found: ${a}`); s = s.replace(a, b); };
+  let s = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8');
+  const sub = (a, b) => { if (!s.includes(a)) throw new Error(`game.js: test hook not found: ${a}`); s = s.replace(a, b); };
   if (score) {
     const len = +(s.match(/const STAGE_LEN = (\d+);/) || [0, 40])[1];
     sub('score = 0; progress = 0; newBest = false; crushed = false; side = 1;', `score = ${score}; progress = ${score}; newBest = false; crushed = false; side = 1;`);
@@ -27,7 +28,8 @@ function prepare(page = 'index.html', { score = 0, seeds = false } = {}) {
   if (seeds) sub('obs: obs.map(o => ({ ...rect(o), type: o.type,',
     'seeds: obs.map(o => [Math.round(o.seed * 1000), shownStage, o.type, o.floor ? 1 : 0]), obs: obs.map(o => ({ ...rect(o), type: o.type,');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flipside-'));
-  fs.writeFileSync(path.join(dir, page), s);
+  for (const f of ['index.html', 'world-preview.html', 'music-preview.html', 'game.css']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
+  fs.writeFileSync(path.join(dir, 'game.js'), s);
   return 'file://' + path.join(dir, page);
 }
 

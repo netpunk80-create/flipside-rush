@@ -38,6 +38,6 @@ node tools/daily-check.js
 
 ## How it works
 
-Each run uses a temporary copy of `index.html` (`lib.js` → `prepare`) that can start at a chosen score. The game exposes its state to the bot through `window.__fs()`, a small read-only debug hook at the end of `index.html`. Keep that hook if you edit the game.
+Each run uses a temporary copy of the site (`lib.js` → `prepare`) whose `game.js` can start at a chosen progress. The game exposes its state to the bot through `window.__fs()`, a small read-only debug hook at the end of `game.js`. Keep that hook if you edit the game.
 
 The bot is deliberately simple: it never flips while something overlaps it or a floating hazard is close, and it flips for walls at the last safe moment. A collision is therefore either a real trap or a limit of the bot; the trace shows which.

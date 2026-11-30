@@ -46,7 +46,15 @@ Obstacle phrases alternate between flipping, holding a safe surface, orb detours
 
 ## Running it
 
-It is a single HTML file with no dependencies or build step. Open `index.html` in any modern browser, or serve the folder with any static web server. Best score is saved in the browser's local storage.
+No dependencies or build step. The game code lives in `game.js` and its styles in `game.css`; three small pages load them:
+
+| Page | Purpose |
+|---|---|
+| `index.html` | The game, with the daily challenge |
+| `world-preview.html` | Practice runs starting in any world |
+| `music-preview.html` | The four world songs, no obstacles |
+
+Each page sets a mode on its `<body data-mode="...">` tag, and `game.js` adapts. Change the game once in `game.js` and every page gets it. Open `index.html` in any modern browser, or serve the folder with any static web server. Best score is saved in the browser's local storage.
 
 See `RUSH-UPDATE.md` for the gameplay update, controls, goals, and verification notes. Preview runs are unranked.
 

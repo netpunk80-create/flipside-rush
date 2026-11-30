@@ -1,5 +1,7 @@
 # Flipside Rush — first gameplay update
 
+> **Note:** the game has since moved into shared `game.js` and `game.css` files (see "One shared game file" in RUSH-UPDATE.md). Instructions below about replacing a single `index.html` are historical.
+
 Open `index.html` to play. Replace the repository's `index.html` with this file to publish the updated game. It remains one self-contained HTML file with no build or network dependency.
 
 ## What's new
@@ -120,3 +122,17 @@ Also fixed: switching walls start in stage 3, but the arrival tip mentioning the
 - Gold "+3 LATE!" / "+3 CLOSE!" pops with a bright two-note sound; the game-over screen counts near misses.
 
 Bot checks: a bot that flips at the last safe moment earned about 13 near misses per minute (about 85 points from 58 progress); a cautious bot that flips early earned none, and both reached the same stage. Fairness and daily-course checks unchanged.
+
+## One shared game file
+
+The game, the world preview, and the music preview each carried a full copy of the game code, and they had drifted: the music preview was missing near misses, tips, and the score/progress split. Now:
+
+- **`game.js`** holds the whole game; **`game.css`** the shared styles.
+- **`index.html`**, **`world-preview.html`** and **`music-preview.html`** are short pages with the same toolbar and panels. Each sets `<body data-mode="game|world|music">`:
+  - `game`: the full game, with the daily challenge card.
+  - `world`: practice runs in any world, with the world picker (a small script on the page drives it through `window.Flipside`).
+  - `music`: the soundtrack only; the world scrolls with no obstacles.
+- The retired "rotate your phone" screen was removed.
+- `tools/lib.js` now copies the whole site and applies its test hooks to `game.js`.
+
+Checks after the move: all three pages on five screen sizes with no errors, fairness runs (no collisions), daily course identical, daily play and share flow, and the preview pages' world picker and Sound toggle.

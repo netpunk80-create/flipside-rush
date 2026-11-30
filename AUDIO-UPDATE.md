@@ -1,5 +1,7 @@
 # World music and sound effects
 
+> **Note:** the game has since moved into shared `game.js` and `game.css` files (see "One shared game file" in RUSH-UPDATE.md). Instructions below about replacing a single `index.html` are historical.
+
 These notes describe the soundtrack update. For the current Flipside Rush gameplay, goals, pause controls, and volume settings, see `RUSH-UPDATE.md`.
 
 Open `music-preview.html`, choose a world, and turn **Sound on** to listen without obstacles or game-over interruptions. Open `index.html` to play normally, or `world-preview.html` to play a particular world. M and the speaker icon toggle all audio.

@@ -1,5 +1,7 @@
 # Graphics update
 
+> **Note:** the game has since moved into shared `game.js` and `game.css` files (see "One shared game file" in RUSH-UPDATE.md). Instructions below about replacing a single `index.html` are historical.
+
 These notes describe the original artwork update. The current Flipside Rush gameplay changes are documented in `RUSH-UPDATE.md`.
 
 Open `index.html` to play normally. Open `world-preview.html` to start a run in any world immediately using the buttons at the bottom. The preview starts muted in Crystal Cave; press M to enable sound. Its world selector is separate from the production game.
