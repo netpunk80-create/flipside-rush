@@ -69,10 +69,15 @@ async function installBot(page, { chase = 1 } = {}) {
         if (hits(onFloor, 0, tfp * 0.6 + 0.12) && !hits(!onFloor, tfp * 0.4, tfp + 0.05) && !hits(onFloor, 0, 0.04)) { tap(); return; }
         if (presses.some(pr => over(pr, 0))) return;   // inside the gauntlet the pistons decide when to flip
       }
+      // Jungle darts: a locked trap fires down your lane, so leave it; never flip into a lane a dart is headed down.
+      const darts = s.obs.filter(r => r.dart); s.obs = s.obs.filter(r => !r.dart);
+      const myLane = onFloor ? 1 : -1, live = d => d.dart.aim && (!d.dart.fired || d.x + d.w > x0 - 4);
+      if (darts.some(d => live(d) && d.dart.aim === myLane)) { tap(); return; }
+      const dartBlocked = darts.some(d => live(d) && d.dart.aim === -myLane);
       // Sky sun pendulums (the game's SUN_* values): ride the side the next weight hangs from, and only flip
       // when the weight's swing stays clear of the whole flip and a moment after landing.
       const suns = s.obs.filter(r => r.sun); s.obs = s.obs.filter(r => !r.sun);
-      let flipOK = () => true;
+      let flipOK = () => !dartBlocked;
       if (suns.length) {
         const bp = s.bpm / 60, ppb = s.speed / bp, I = s.cBot - s.cTop, R = Math.min(36, I * 0.09), L = I - R - 2, SW = (k => k >= 1 ? 0 : Math.min(70 * Math.PI / 180, Math.acos(k)))((s.PS + R + 8) / (I - R - 2)), Dd = I - s.PS;
         const pivotX = sn => s.PX + s.PS / 2 + (sn.sun.pivot - s.beat) * ppb;
