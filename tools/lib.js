@@ -60,7 +60,7 @@ async function installBot(page, { chase = 1 } = {}) {
       const x0 = s.PX, x1 = s.PX + s.PS, onFloor = pl.g === 1;
       // Sea currents change gravity mid-flip (the game's CURRENT_PUSH): quicker with the flow, slower against it.
       const toward = onFloor ? -1 : 1, near0 = x0 - 4, cur = (s.currents || []).find(c => c.x < x1 + 260 && c.x + c.w > near0);
-      const gf = cur ? 1 + 0.5 * cur.dir * toward : 1, D = s.cBot - s.cTop - s.PS;
+      const gf = cur ? 1 + 0.65 * cur.dir * toward : 1, D = s.cBot - s.cTop - s.PS;
       const tf = (-V + Math.sqrt(V * V + 2 * G * gf * D)) / (G * gf), reach = s.speed * tf;
       if (s.obs.some(r => !r.off && r.x < x1 + 4 && r.x + r.w > x0 - 4)) return;
       const clear = !s.obs.some(r => !r.off && r.x < x1 + reach + 10 && r.x + r.w > x0 - 4);

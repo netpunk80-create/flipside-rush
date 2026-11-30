@@ -241,7 +241,7 @@ const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)
 // Sea currents change gravity by this fraction while you are mid-flip: flips with the flow are
 // quicker, flips against it clearly slower. Walls reached against the flow get just enough room for
 // the slow flip plus reaction time, so you must commit early.
-const CURRENT_PUSH = 0.5;
+const CURRENT_PUSH = 0.65;
 const flipTimeAt = f => (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * f * TRAVEL)) / (G * f);
 const AGAINST_TFLIP = flipTimeAt(1 - CURRENT_PUSH);
 let currentZone = null;   // the current being planned; it grows to cover its walls
