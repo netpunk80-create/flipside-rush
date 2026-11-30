@@ -48,7 +48,7 @@ const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
 const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
-const STAGE_TIP = {2:'rockfalls cross the middle · surfaces stay clear',3:'currents shift your flips · walls can switch sides',4:'swinging gears cross the middle · surfaces stay clear',5:'sun pendulums cross the middle · stay on a surface',6:'watch the swinging idols between the roots',7:'let orbital cargo drift past before you flip',8:'keep clear of the spinning gobstoppers'};
+const STAGE_TIP = {2:'loose rocks drop to the far side · ride the side they hang from',3:'currents shift your flips · walls can switch sides',4:'swinging gears cross the middle · surfaces stay clear',5:'sun pendulums cross the middle · stay on a surface',6:'watch the swinging idols between the roots',7:'let orbital cargo drift past before you flip',8:'keep clear of the spinning gobstoppers'};
 // warp timeline (seconds): card 0-1.4, warp 1.4-2.4, whiteout peak 2.4 (world swaps), title 2.4-4.2
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
@@ -363,7 +363,7 @@ function lessonPhase(phase) {
 const TIPS = {
   switch: ['Switching wall', 'Dashed walls jump to the other side. Watch the ghost outline.'],
   mid: ['Floating block', 'Floating blocks only hit you mid-flip. Stay on a surface to pass.'],
-  fall: ['Falling boulder', 'Boulders drop through the middle. The surfaces stay clear.'],
+  rockfall: ['Loose rock', 'It will drop to the far side. Ride the side it hangs from.'],
   pendulum: ['Swinging gear', 'Gears swing through the middle. Pass on a surface.'],
   temple:['Sun pendulum','Stone weights swing through the middle. Pass on a surface.'],
   idol:['Swinging idol','Let the idol pass before you cross the corridor.'],
@@ -382,7 +382,7 @@ function checkTips() {
   const inView = x => x > PX + PS + 60 && x < Math.min(W - 40, PX + 620);
   let found = null;
   for (const o of obs) {
-    const id = o.blink && !o.locked ? 'blink' : o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
+    const id = o.rock && !o.landed ? 'rockfall' : o.blink && !o.locked ? 'blink' : o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
     if (!id || tipsSeen[id] || !TIPS[id]) continue;
     const r = rect(o); if (r.off || !inView(r.x)) continue;
     found = { id, ref: o }; break;
@@ -494,7 +494,7 @@ function planNext() {
     let pattern;
     if(opening) pattern={name:'First steps',steps:['flip','hold','flip','detour','hold','flip']};
     else if((world!=='neon'||st>WORLDS.length)&&(worldChallengeStage!==st||genRandom()<0.32)) {
-      pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Gearworks',sky:'Sunstone passage',jungle:'Temple crossing',space:'Orbital cargo',candy:'Sweet machinery'})[world],steps:[world==='sea'?'current':'challenge','hold','flip','detour']};worldChallengeStage=st;
+      pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Gearworks',sky:'Sunstone passage',jungle:'Temple crossing',space:'Orbital cargo',candy:'Sweet machinery'})[world],steps:world==='cave'?['rockfall','rockfall','hold','rockfall','detour']:[world==='sea'?'current':'challenge','hold','flip','detour']};worldChallengeStage=st;
     }
     else pattern=PATTERNS[Math.floor(genRandom()*PATTERNS.length)];
     patternName=pattern.name;patternQueue=pattern.steps.slice();
@@ -510,12 +510,17 @@ function planNext() {
   let o,gap,orb=null;
   if(intent==='mid'||intent==='challenge') {
     o={type:'mid',wb:0.28+genRandom()*0.12,hf:0.12+genRandom()*0.025,off:0};
-    if(intent==='challenge'){o.motion=world==='cave'?'fall':'pendulum';if(EXTRA_WORLDS[world])o.kind=EXTRA_WORLDS[world].challenge;}
+    if(intent==='challenge'){o.motion='pendulum';if(EXTRA_WORLDS[world])o.kind=EXTRA_WORLDS[world].challenge;}
     gap=clr+react+tf+0.4*bp;
   } else {
-    const safe=intent==='blink'?(genRandom()<0.5?-1:1):intent==='flip'||intent==='curflip'?-side:side;
+    const safe=intent==='blink'||intent==='rockfall'?(genRandom()<0.5?-1:1):intent==='flip'||intent==='curflip'?-side:side;
     o={type:'wall',wb:0.25+genRandom()*(opening?0.12:0.35),frac:(opening?0.32:0.34)+genRandom()*(opening?0.12:0.32),floor:safe===-1,safe};
-    if(intent==='blink') {
+    if(intent==='rockfall') {
+      // Loose rock: hangs from the surface you must ride, then drops late and lands on the far one.
+      // You can read it the moment it appears, so the late drop leaves no room to react to the fall itself.
+      o.rock=true;o.final=o.floor;o.floor=!o.final;o.fallB=0.3*bp;
+      o.frac=0.36+genRandom()*0.16;gap=clr+tf+react;
+    } else if(intent==='blink') {
       // Blink wall: swaps surfaces on every beat, then locks on a beat with just enough room to react and flip.
       o.blink=true;o.final=o.floor;o.lead=clr+tf+react+0.2*bp;gap=clr+o.lead;
     } else if(intent==='curflip') {
@@ -539,6 +544,7 @@ function planNext() {
     side=safe;dryWalls++;
   }
   o.b=Math.ceil((genEnd+gap)*2)/2;o.passed=false;o.seed=genRandom()*1000;o.phrase=patternName;
+  if(o.rock) o.dropBeat=o.b-clr-o.fallB-0.25*bp;
   if(o.blink) {   // lock on a whole beat, only once you are clear of the previous obstacle
     o.lockBeat=Math.floor(o.b-o.lead);
     if(o.lockBeat<genEnd+clr){o.lockBeat=Math.ceil(genEnd+clr);o.b=Math.ceil((o.lockBeat+o.lead)*2)/2;}
@@ -557,16 +563,17 @@ function rect(o) {
   const x = sx(o.b), w = o.wb * PPB, I = cBot - cTop;
   if (o.type === 'wall') {
     const h = Math.max(0, Math.min(o.frac * I, I - PS - 14));
+    if (o.rock && !o.landed) {   // hanging, then falling to the far surface
+      const k = Math.max(0, Math.min(1, (beatPos - o.dropBeat) / o.fallB)), y0 = o.final ? cTop : cBot - h, y1 = o.final ? cBot - h : cTop;
+      return { x, w, y: y0 + (y1 - y0) * k * k, h };
+    }
     return { x, w, y: o.floor ? cBot - h : cTop, h };
   }
   const half = Math.min(o.hf * I, I / 2 - PS - 8);
   if (half < 6) return { x, w, y: 0, h: 0, off: true };
   let cy = CY + o.off * I;
   const margin=PS+26+half, low=cTop+margin, high=cBot-margin;
-  if(o.motion==='fall') {
-    const approach=Math.max(0,Math.min(1,1-(o.b-beatPos)/(2.8*bpm/60)));
-    cy=low+Math.max(0,high-low)*approach*approach;
-  } else if(o.motion==='pendulum') cy=CY+Math.sin((beatPos-o.b)*1.6+o.seed)*Math.max(0,(high-low)*0.5);
+  if(o.motion==='pendulum') cy=CY+Math.sin((beatPos-o.b)*1.6+o.seed)*Math.max(0,(high-low)*0.5);
   cy = Math.max(cTop + PS + 8 + half, Math.min(cBot - PS - 8 - half, cy));
   return { x:o.motion==='pendulum'?x+Math.sin((beatPos-o.b)*1.6+o.seed)*Math.min(12,w*0.2):x, w, y: cy - half, h: half * 2 };
 }
@@ -899,6 +906,14 @@ const sfx = {
     if (!play()) return;
     const n = now(); effectTone('sine', 880, 880, n, 0.055, 0.07); effectTone('sine', 1174, 1174, n + 0.09, 0.055, 0.07);
   },
+  rockCrack() {
+    if (!play()) return;
+    effectTone('square', 210, 90, now(), 0.07, 0.05, 1200); effectSweep(2600, 600, now(), 0.12, 0.04);
+  },
+  rockLand() {
+    if (!play()) return; duckMusic(0.3, 0.12);
+    effectTone('triangle', 150, 42, now(), 0.3, 0.14, 900); effectSweep(900, 140, now(), 0.25, 0.06, 'lowpass');
+  },
   blink() {
     if (!play()) return;
     effectTone('sine', 1320, 1320, now(), 0.035, 0.035);
@@ -1154,6 +1169,14 @@ function update(dt) {
       burst(r.x + r.w / 2, CY, 16, (hueNow() + 150) % 360, 260, 0.45, 3);
     }
 
+    for (const o of obs) if (o.rock && !o.landed) {
+      const seen = sx(o.b) < W && sx(o.b) + o.wb * PPB > 0;
+      if (!o.dropped && beatPos >= o.dropBeat) { o.dropped = true; if (seen) sfx.rockCrack(); }
+      if (beatPos >= o.dropBeat + o.fallB) {
+        o.landed = true; o.floor = o.final; o.swT = t; const r = rect(o);
+        if (seen) { sfx.rockLand(); shake = Math.max(shake, 6); burst(r.x + r.w / 2, o.final ? cBot : cTop, 18, 275, 240, 0.5, 4); }
+      }
+    }
     for (const o of obs) if (o.blink && !o.locked) {
       const lock = beatPos >= o.lockBeat, f = lock ? o.final : o.final !== (Math.ceil(o.lockBeat - beatPos) % 2 === 1);
       if (f !== o.floor) {
@@ -1180,7 +1203,7 @@ function update(dt) {
           const nx = Math.max(ax, Math.min(cx, ax + aw)), ny = Math.max(ay, Math.min(cy, ay + ah));
           hit = ((nx - cx) / (r.w * 0.45)) ** 2 + ((ny - cy) / (r.h * 0.45)) ** 2 < 1;
         }
-        if (hit) { die(false,{...r,type:o.motion==='pendulum'?'pendulum':o.type,world}); return; }
+        if (hit) { die(false,{...r,type:o.motion==='pendulum'?'pendulum':o.type,world,rock:!!o.rock}); return; }
       }
       // Near misses pay 3. LATE: a last-moment flip off this wall's own surface. CLOSE: skimming it
       // while flipping before it reached you. EARLY: flipping while it was still beside you and
@@ -2158,6 +2181,15 @@ function render() {
     if (r.off || r.x > W + 10 || r.x + r.w < -10) continue;
     const c = o.type === 'mid' ? alt : main;
     const pending = o.sw && !o.done;
+    if (o.rock && !o.landed) {
+      // landing spot on the far surface, and a shake as the drop nears
+      const ly = o.final ? cBot - r.h : cTop, bl = 0.5 + 0.5 * Math.sin(t * 10);
+      ctx.shadowBlur = 0; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `rgba(255,120,140,${0.3 + 0.3 * bl})`; ctx.strokeRect(r.x + 1, ly + 1, r.w - 2, r.h - 2); ctx.setLineDash([]);
+      const k = o.dropped ? 0 : 1 - (o.dropBeat - beatPos);
+      if (k > 0 && !settings.reducedMotion) r.x += Math.sin(t * 70) * 3 * k;
+      if (k > 0 && Math.random() < 0.3 * k) parts.push({ x: r.x + Math.random() * r.w, y: o.final ? r.y + r.h : r.y, vx: 0, vy: (o.final ? 1 : -1) * 160, life: 0.4, max: 0.4, size: 2, col: 'rgba(190,160,220,A)' });
+    }
     if (cave) {
       if (o.type === 'mid') boulder(r, o, 185); else rockWall(r, o, hue, pending);
     } else if (world === 'sea') {
@@ -2376,7 +2408,7 @@ function render() {
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
     ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 140);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
-    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='pendulum'?(EXTRA_WORLDS[deathHit?.world]?'Stay on a surface to pass the moving hazard.':'Watch the swinging gear.'):deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':'Move to the clear side of the wall.';
+    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='pendulum'?(EXTRA_WORLDS[deathHit?.world]?'Stay on a surface to pass the moving hazard.':'Watch the swinging gear.'):deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.rock?'Loose rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
     ctx.fillText(cause,W/2,H/2-112,W-38);
     ctx.font = '700 20px system-ui, sans-serif';
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
@@ -2482,6 +2514,6 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked) })),
+window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, obs: obs.map(o => ({ ...rect(o), type: o.type, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked), rock: o.rock && !o.landed ? (o.final ? 1 : -1) : 0 })),
   orbs: orbs.filter(o => !o.got).map(o => ({ x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();

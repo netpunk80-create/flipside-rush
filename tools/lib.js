@@ -66,7 +66,8 @@ async function installBot(page, { chase = 1 } = {}) {
       const clear = !s.obs.some(r => !r.off && r.x < x1 + reach + 10 && r.x + r.w > x0 - 4);
       const wall = s.obs.filter(r => r.type === 'wall' && r.x + r.w > x0).sort((a, b) => a.x - b.x)[0];
       if (wall) {
-        const blocks = onFloor ? wall.y + wall.h >= s.cBot - 1 : wall.y <= s.cTop + 1;
+        // a loose cave rock blocks the surface it will land on, not the one it hangs from
+        const blocks = wall.rock ? wall.rock === (onFloor ? 1 : -1) : onFloor ? wall.y + wall.h >= s.cBot - 1 : wall.y <= s.cTop + 1;
         const midNear = s.obs.some(r => r.type === 'mid' && !r.off && r.x < x1 + reach + 10 && r.x + r.w > x0 - 4);
         if (blocks && wall.x - x1 < reach + 45 && !midNear) { tap(); return; }
       }
