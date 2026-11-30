@@ -25,8 +25,13 @@ function prepare(page = 'index.html', { score = 0, seeds = false } = {}) {
     sub('score = 0; progress = 0; newBest = false; crushed = false; side = 1;', `score = ${score}; progress = ${score}; newBest = false; crushed = false; side = 1;`);
     sub('shownStage = 1; tr = null;', `shownStage = ${Math.floor(score / len) + 1}; tr = null;`);
   }
-  if (seeds) sub('obs: obs.map(o => ({ ...rect(o), type: o.type,',
-    'seeds: obs.map(o => [Math.round(o.seed * 1000), shownStage, o.type, o.floor ? 1 : 0]), obs: obs.map(o => ({ ...rect(o), type: o.type,');
+  // Each obstacle is tagged with the stage that planned it (shownStage only changes partway
+  // through the warp), and reports whether the player has passed it.
+  if (seeds) {
+    sub('o.passed=false;o.seed=genRandom()*1000;', 'o.passed=false;o.seed=genRandom()*1000;o.st=st;');
+    sub('obs: obs.map(o => ({ ...rect(o), type: o.type,',
+      'orbsGot: runStats ? runStats.orbs : 0, seeds: obs.map(o => [Math.round(o.seed * 1000), o.st, o.type, o.floor ? 1 : 0, o.passed ? 1 : 0]), obs: obs.map(o => ({ ...rect(o), type: o.type,');
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flipside-'));
   for (const f of ['index.html', 'world-preview.html', 'music-preview.html', 'game.css']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
   fs.writeFileSync(path.join(dir, 'game.js'), s);
@@ -43,11 +48,12 @@ async function startRun(page, { daily = false } = {}) {
 
 // In-page bot. It never flips while something overlaps the player or a floating
 // hazard is near, flips for walls at the last safe moment, and (with probability
-// `chase`) flips to collect orbs on the far surface. It also keeps a short trace.
-async function installBot(page, { chase = 1 } = {}) {
-  await page.evaluate((chase) => {
+// `chase`) flips to collect orbs on the far surface. With `skip`, it passes up the first
+// far-surface orb of each stage. It also keeps a short trace.
+async function installBot(page, { chase = 1, skip = 0 } = {}) {
+  await page.evaluate(([chase, skip]) => {
     const G = 5200, V = 380, tap = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-    window.__trace = [];
+    window.__trace = []; const decided = {}, skipped = {};
     setInterval(() => {
       const s = window.__fs(); if (s.state !== 'play') return;
       window.__trace.push({ y: Math.round(s.player.y), g: s.player.g, grounded: s.player.grounded, hh: Math.round(s.hh), world: s.world,
@@ -70,12 +76,13 @@ async function installBot(page, { chase = 1 } = {}) {
         const midNear = s.obs.some(r => r.type === 'mid' && !r.off && r.x < x1 + reach + 10 && r.x + r.w > x0 - 4);
         if (blocks && wall.x - x1 < reach + 45 && !midNear) { tap(); return; }
       }
-      if (clear && Math.random() < chase) {
-        const far = onFloor ? -1 : 1;
-        if (s.orbs.find(o => o.pos === far && o.x > x0 && o.x - (x0 + s.PS / 2) < reach + 8)) tap();
+      if (clear) {
+        // Decide once per orb (this loop runs every 5 ms, so a per-tick roll would almost always chase).
+        const far = onFloor ? -1 : 1, orb = s.orbs.find(o => o.pos === far && o.x > x0 && o.x - (x0 + s.PS / 2) < reach + 8);
+        if (orb) { if (!(orb.b in decided)) decided[orb.b] = (skipped[s.stage] || 0) < skip ? (skipped[s.stage] = (skipped[s.stage] || 0) + 1, false) : Math.random() < chase; if (decided[orb.b]) tap(); }
       }
     }, 5);
-  }, chase);
+  }, [chase, skip]);
 }
 
 module.exports = { ROOT, args, prepare, startRun, installBot, chromium, devices, path, fs };
