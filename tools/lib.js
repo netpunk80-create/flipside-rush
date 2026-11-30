@@ -90,10 +90,17 @@ async function installBot(page, { chase = 1 } = {}) {
       const myLane = onFloor ? 1 : -1, live = d => d.dart.aim && (!d.dart.fired || d.x + d.w > x0 - 4);
       if (darts.some(d => live(d) && d.dart.aim === myLane)) { tap(); return; }
       const dartBlocked = darts.some(d => live(d) && d.dart.aim === -myLane);
+      // Candy gobstoppers: the ring marks the surface a ball strikes as it reaches you. Get to the other one in good
+      // time, and never flip onto the struck side while a strike is close.
+      const gobs = s.obs.filter(r => r.gob); s.obs = s.obs.filter(r => !r.gob);
+      const nextGob = gobs.filter(r => r.gob.meet > s.beat - 0.05).sort((a, b) => a.gob.meet - b.gob.meet)[0];
+      const gobToward = nextGob && nextGob.gob.meet - s.beat < 2.5 ? nextGob.gob.side : 0;   // surface to stay off
+      if (pl.grounded && gobToward === myLane && !s.obs.some(r => !r.off && r.x < x1 + 0.45 * s.speed && r.x + r.w > x0 - 4)
+          && !gobs.some(r => r.x < x1 + 0.5 * s.speed && r.x + r.w > x0 - 10)) { tap(); return; }
       // Sky sun pendulums (the game's SUN_* values): ride the side the next weight hangs from, and only flip
       // when the weight's swing stays clear of the whole flip and a moment after landing.
       const suns = s.obs.filter(r => r.sun); s.obs = s.obs.filter(r => !r.sun);
-      let flipOK = () => !dartBlocked;
+      let flipOK = () => !dartBlocked && gobToward !== -myLane && !gobs.some(r => r.x < x1 + 0.5 * s.speed && r.x + r.w > x0 - 10);
       if (suns.length) {
         const bp = s.bpm / 60, ppb = s.speed / bp, I = s.cBot - s.cTop, R = Math.min(36, I * 0.09), L = I - R - 2, SW = (k => k >= 1 ? 0 : Math.min(70 * Math.PI / 180, Math.acos(k)))((s.PS + R + 8) / (I - R - 2)), Dd = I - s.PS;
         const pivotX = sn => s.PX + s.PS / 2 + (sn.sun.pivot - s.beat) * ppb;
