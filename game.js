@@ -48,7 +48,7 @@ const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
 const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
-const STAGE_TIP = {2:'loose rocks drop to the far side · ride the side they hang from',3:'currents shift your flips · walls can switch sides',4:'swinging gears cross the middle · surfaces stay clear',5:'sun pendulums cross the middle · stay on a surface',6:'watch the swinging idols between the roots',7:'let orbital cargo drift past before you flip',8:'keep clear of the spinning gobstoppers'};
+const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'swinging gears cross the middle · surfaces stay clear',5:'sun pendulums cross the middle · stay on a surface',6:'watch the swinging idols between the roots',7:'let orbital cargo drift past before you flip',8:'keep clear of the spinning gobstoppers'};
 // warp timeline (seconds): card 0-1.4, warp 1.4-2.4, whiteout peak 2.4 (world swaps), title 2.4-4.2
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
@@ -363,7 +363,7 @@ function lessonPhase(phase) {
 const TIPS = {
   switch: ['Switching wall', 'Dashed walls jump to the other side. Watch the ghost outline.'],
   mid: ['Floating block', 'Floating blocks only hit you mid-flip. Stay on a surface to pass.'],
-  rockfall: ['Loose rock', 'It will drop to the far side. Ride the side it hangs from.'],
+  rockfall: ['Cracked rock', 'Glowing cracks mean it will drop to the far side. Ride the side it hangs from. Solid rocks stay put.'],
   pendulum: ['Swinging gear', 'Gears swing through the middle. Pass on a surface.'],
   temple:['Sun pendulum','Stone weights swing through the middle. Pass on a surface.'],
   idol:['Swinging idol','Let the idol pass before you cross the corridor.'],
@@ -515,7 +515,9 @@ function planNext() {
   } else {
     const safe=intent==='blink'||intent==='rockfall'?(genRandom()<0.5?-1:1):intent==='flip'||intent==='curflip'?-side:side;
     o={type:'wall',wb:0.25+genRandom()*(opening?0.12:0.35),frac:(opening?0.32:0.34)+genRandom()*(opening?0.12:0.32),floor:safe===-1,safe};
-    if(intent==='rockfall') {
+    if(intent==='rockfall'&&genRandom()<0.4) {
+      gap=clr+tf+react;   // a solid rock: an ordinary wall that stays put, mixed in so each rock must be read
+    } else if(intent==='rockfall') {
       // Loose rock: hangs from the surface you must ride, then drops late and lands on the far one.
       // You can read it the moment it appears, so the late drop leaves no room to react to the fall itself.
       o.rock=true;o.final=o.floor;o.floor=!o.final;o.fallB=0.3*bp;
@@ -2207,6 +2209,17 @@ function render() {
       ctx.setLineDash([]);
     }
     if ((world === 'cave' || world === 'sea') && o.motion!=='pendulum') artHazardDetails(r, o, world);
+    if (o.rock && !o.dropped) {
+      // glowing fractures near the base: the tell that this rock will fall
+      const base = o.floor ? r.y + r.h : r.y, dir = o.floor ? -1 : 1, heat = Math.max(0, Math.min(1, 1 - (o.dropBeat - beatPos) / 2));
+      ctx.save(); glow("#ffb35c", 10 + 10 * heat); ctx.strokeStyle = `rgba(255,${200 - 60 * heat},120,${0.75 + 0.25 * heat})`; ctx.lineWidth = 3 + heat;
+      ctx.beginPath();
+      for (const [f, n] of [[0.12, 5], [0.3, 4]]) {
+        const y = base + dir * f * r.h;
+        for (let k = 0; k <= n; k++) { const xx = r.x + r.w * (0.15 + 0.7 * k / n), yy = y + dir * (k % 2 ? 6 : -3) * (0.6 + hash(o.seed + k + f * 10)); k ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+      }
+      ctx.stroke(); ctx.restore();
+    }
     if (pending) {
       // ghost of where it will land + blinking arrows
       const gy = o.floor ? cTop : cBot - r.h, bl = 0.5 + 0.5 * Math.sin(t * 16);
@@ -2408,7 +2421,7 @@ function render() {
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
     ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 140);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
-    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='pendulum'?(EXTRA_WORLDS[deathHit?.world]?'Stay on a surface to pass the moving hazard.':'Watch the swinging gear.'):deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.rock?'Loose rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
+    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='pendulum'?(EXTRA_WORLDS[deathHit?.world]?'Stay on a surface to pass the moving hazard.':'Watch the swinging gear.'):deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
     ctx.fillText(cause,W/2,H/2-112,W-38);
     ctx.font = '700 20px system-ui, sans-serif';
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
