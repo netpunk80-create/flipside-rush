@@ -56,8 +56,24 @@ async function installBot(page, { chase = 1 } = {}) {
     }, 50);
     setInterval(() => {
       const s = window.__fs(); if (s.state !== 'play' || s.paused) return;
-      const pl = s.player; if (!pl.grounded) return;
-      const x0 = s.PX, x1 = s.PX + s.PS, onFloor = pl.g === 1;
+      const pl = s.player, x0 = s.PX, x1 = s.PX + s.PS, onFloor = pl.g === 1;
+      // Space zero-g (the game's ZERO_DRIFT): inside a zone, steer toward the next gate's gap by reversing the
+      // drift; just before a zone, start from the surface nearer the first gap.
+      const gates = s.obs.filter(r => r.gate); s.obs = s.obs.filter(r => !r.gate);
+      const zone = (s.zero || []).find(z => z.x - 1.2 * s.speed < x1 && z.x + z.w > x0);
+      if (zone) {
+        const I = s.cBot - s.cTop, yc = pl.y + s.PS / 2, inside = zone.x <= x0 + s.PS / 2;
+        const next = gates.filter(r => r.x + r.w > x0 - 2).sort((a, b) => a.x - b.x)[0];
+        if (inside) {
+          if (next) { const target = s.cTop + next.gate.gc * I, want = target > yc ? 1 : -1; if (Math.abs(target - yc) > 8 && pl.g !== want) tap(); }
+          return;
+        }
+        // before the zone: start from the surface nearer the first gap, but only when nothing else is in the way
+        const busy = s.obs.some(r => !r.off && r.x < x1 + 0.4 * s.speed && r.x + r.w > x0 - 4);
+        if (next && pl.grounded && !busy) { const target = s.cTop + next.gate.gc * I, want = target > yc ? 1 : -1;
+          if (pl.g !== want && Math.abs(target - yc) > I / 2) { tap(); return; } }
+      }
+      if (!pl.grounded) return;
       // Factory pistons (the game's PRESS_* values): flip off your surface before its pistons slam over you,
       // but only when the far side stays quiet for the whole flip.
       const presses = s.obs.filter(r => r.press); s.obs = s.obs.filter(r => !r.press);
