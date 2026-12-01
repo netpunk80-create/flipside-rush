@@ -7,7 +7,7 @@ const MODE = document.body.dataset.mode || 'game';
 
 // ---------- Canvas & scaling ----------
 const cv = document.getElementById('c');
-const ctx = cv.getContext('2d');
+let ctx = cv.getContext('2d');   // swapped briefly to paint world badges for the Worlds panel
 // Small vector assets keep the title identical across desktop and phone fonts.
 const brandWide = new Image(), brandStacked = new Image();
 brandWide.src='img/wordmark.svg';brandStacked.src='img/wordmark-stacked.svg';
@@ -119,6 +119,7 @@ if (!career.unlocked.includes(career.equipped)) career.equipped = '';
 if(savedWorldCount!==8){bestStage=migrateStage(bestStage);try{localStorage.setItem('flipside_rush_best_stage',bestStage);}catch(_){}writeStore('flipside_rush_progress_v1',career);}
 let lessonComplete = readStore('flipside_rush_tutorial_v1', false) === true;
 let paused = false, openDialog = '', previousFocus = null, retryQueued = false, deathHit = null, practice = false;
+let practiceWorld = 0;   // the stage a Worlds-panel practice run started from (0: not practicing a world)
 let tutorial = null, runStats, currents = [], patternQueue = [], patternName = '', dryWalls = 0, generated = 0;
 let freshSide = false; // after a warp the player may be on either surface
 // ----- Daily challenge: same course for everyone on the same local date -----
@@ -450,16 +451,42 @@ function showDialog(name) {
   if (state === 'play') setPaused(true);
   document.getElementById('settings-panel').hidden = name !== 'settings';
   document.getElementById('goals-panel').hidden = name !== 'goals';
+  const wp = document.getElementById('worlds-panel'); if (wp) wp.hidden = name !== 'worlds';
   if (name === 'goals') renderGoals();
+  if (name === 'worlds') renderWorlds();
   syncUI();document.getElementById(name+'-panel').querySelector('.panel').scrollTop=0;
-  document.getElementById(name === 'settings' ? 'music-volume' : 'goals-title').focus({preventScroll:true});
+  document.getElementById(name === 'settings' ? 'music-volume' : name + '-title').focus({preventScroll:true});
 }
 function closeDialog() {
   document.getElementById('settings-panel').hidden = true; document.getElementById('goals-panel').hidden = true; document.getElementById('share-panel').hidden = true;
-  for (const id of ['board-panel', 'name-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
+  for (const id of ['board-panel', 'name-panel', 'worlds-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
   openDialog = ''; syncUI();
   if (paused) document.getElementById('resume-button').focus();
   else if (previousFocus?.isConnected) previousFocus.focus();
+}
+// Worlds panel: every world you have reached can be practiced from its start.
+function badgeCanvas(world, reached) {
+  const c = document.createElement('canvas'), k = 2; c.width = c.height = 44 * k;
+  const saved = ctx; ctx = c.getContext('2d'); ctx.scale(k, k);
+  try { worldBadge(world, 0, 0, 44, reached, false); } finally { ctx = saved; }
+  return c;
+}
+function renderWorlds() {
+  const list = document.getElementById('world-list'); list.innerHTML = '';
+  WORLDS.forEach((w, i) => {
+    const reached = career.visited.includes(w) || i === 0, card = document.createElement('article');
+    card.className = 'world-card' + (reached ? '' : ' locked');
+    card.append(badgeCanvas(w, reached));
+    const name = document.createElement('strong'); name.textContent = `${i + 1} · ${reached ? WORLD_TITLE[w].toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()) : '???'}`; card.append(name);
+    if (reached) { const b = document.createElement('button'); b.textContent = 'Practice'; b.onclick = () => { closeDialog(); audio(); goLandscape(); startPractice(i + 1); cv.focus({preventScroll:true}); }; card.append(b); }
+    else { const s = document.createElement('small'); s.textContent = 'Reach it in a run'; card.append(s); }
+    list.append(card);
+  });
+}
+function startPractice(st) {
+  reset(); daily = false; practice = true; practiceWorld = st;
+  score = progress = (st - 1) * STAGE_LEN; shownStage = st; dispHue = hueFor(st); state = 'play'; stageT0 = t;
+  syncUI(); applyAudioSettings();
 }
 function renderGoals() {
   document.getElementById('career-summary').textContent = `Best stage ${stageLabel(career.maxStage)} · ${career.totalOrbs} orbs · best chain ${career.bestChain}`;
@@ -556,14 +583,21 @@ function initUI() {
   document.getElementById('settings-open').onclick = () => showDialog('settings');
   document.getElementById('pause-settings').onclick = () => showDialog('settings');
   document.getElementById('goals-open').onclick = () => showDialog('goals');
+  const wo = document.getElementById('worlds-open');
+  if (wo) {
+    if (MODE !== 'game') wo.hidden = true;
+    wo.onclick = () => showDialog('worlds');
+    document.getElementById('worlds-close').onclick = closeDialog; document.getElementById('worlds-close-top').onclick = closeDialog;
+    document.getElementById('worlds-full-run').onclick = () => { practiceWorld = 0; closeDialog(); audio(); goLandscape(); start(true, false); cv.focus({preventScroll:true}); };
+  }
   document.getElementById('settings-close').onclick = closeDialog;
   document.getElementById('goals-close').onclick = closeDialog;
   document.getElementById('settings-close-top').onclick = closeDialog;
   document.getElementById('goals-close-top').onclick = closeDialog;
   document.getElementById('tutorial-replay').onclick = () => { tipsSeen = {}; writeStore('flipside_rush_tips_v1', tipsSeen); beginTutorial(); };
   document.getElementById('tutorial-skip').onclick = () => finishTutorial(true);
-  document.getElementById('daily-play').onclick = () => { audio(); goLandscape(); start(true, true); cv.focus({preventScroll:true}); };
-  document.getElementById('daily-menu').onclick = () => { reset(); daily = false; state = 'menu'; syncUI(); cv.focus({preventScroll:true}); };
+  document.getElementById('daily-play').onclick = () => { practiceWorld = 0; audio(); goLandscape(); start(true, true); cv.focus({preventScroll:true}); };
+  document.getElementById('daily-menu').onclick = () => { practiceWorld = 0; reset(); daily = false; state = 'menu'; syncUI(); cv.focus({preventScroll:true}); };
   document.getElementById('daily-share').onclick = async () => {
     const text = shareText();
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -1411,6 +1445,7 @@ function die(byCrush, hit = null) {
 }
 
 function start(skipLesson = false, isDaily = daily) {
+  if (practiceWorld && !isDaily) { startPractice(practiceWorld); return; }   // a retry keeps practicing the same world
   reset();state='play';daily=isDaily;
   if(daily){ dailyN=dailyNumber(); genSeed=dailySeed(dailyN,1); const r=dailyToday(); r.tries++; writeStore('flipside_rush_daily_eight_v1',r); }
   if(!lessonComplete&&!skipLesson&&!daily)beginTutorial();
@@ -3084,7 +3119,7 @@ function render() {
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(W / 2 - 50, 62, 100, 4);
     ctx.fillStyle = main; ctx.fillRect(W / 2 - 50, 62, 100 * prog, 4);
     ctx.font = '700 11px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.textAlign = 'right'; ctx.fillText((daily ? 'DAILY #' + dailyN + ' \u00b7 ' : '') + 'STAGE ' + stageLabel(st), W / 2 - 58, 64);
+    ctx.textAlign = 'right'; ctx.fillText((daily ? 'DAILY #' + dailyN + ' \u00b7 ' : practiceWorld ? 'PRACTICE \u00b7 ' : '') + 'STAGE ' + stageLabel(st), W / 2 - 58, 64);
     ctx.textAlign = 'left'; ctx.fillText(stageLabel(st + 1), W / 2 + 58, 64);
     ctx.textAlign = 'center';
     if (world === 'nightmare') {   // the headlight's battery
@@ -3168,7 +3203,7 @@ function render() {
     ctx.restore(); ctx.shadowBlur = 0; ctx.globalAlpha = e;
     ctx.font = '800 16px system-ui, sans-serif';
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
-    ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 164);
+    ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : practiceWorld ? 'PRACTICE  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 164);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
     const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.geyser?'Ride opposite the glowing vent. Let its jet pass behind you before flipping back.':deathHit?.lava?'Ride the far side, and flip as each pool ends so you land just past it.':deathHit?.world==='nightmare'&&light<0.5?'Keep your headlight charged: grab the glowing wisps.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.gob?'Watch where the gobstopper lands as it reaches you, and be on the other side.':deathHit?.gate?'In zero gravity, tap to reverse your drift and line up with the gap.':deathHit?.dart?'When a trap glows on your side, flip out of its lane.':deathHit?.sun?'Ride the side the sun weight hangs from, and flip while it swings away.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
     const causes=textLines(cause,W-56,15,550);ctx.font='550 15px system-ui,sans-serif';causes.forEach((line,i)=>ctx.fillText(line,W/2,CY-134+(i-(causes.length-1)/2)*19));
