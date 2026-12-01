@@ -45,6 +45,7 @@ Try `world-preview.html#volcano` or `world-preview.html#nightmare`, and use `mus
 - **M** toggles sound.
 - **P**, **Escape**, or the **Pause** button pauses and resumes. Switching away pauses automatically.
 - **Settings** offers separate music/effect volume and reduced motion. **Goals** unlocks optional trails.
+- **Worlds** lets you practice any world you have reached in a run. Practice runs are unranked, and a retry restarts the same world; **Full run from world 1** returns to normal play.
 - A safe tutorial runs the first time you play. Skip it or replay it from Settings.
 - **First-time tips:** the first time a new obstacle or world hazard appears, the game slows briefly and points at it. Each tip shows once; turn them off in Settings.
 - **Daily challenge:** tap **Play daily** on the title screen. Everyone gets the same course on the same date (resets at your local midnight). Play as often as you like; your best of the day is saved, and **Share** sends a result like:

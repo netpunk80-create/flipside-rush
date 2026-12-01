@@ -29,7 +29,7 @@
 <body data-mode="game">
 <canvas id="c" tabindex="0" aria-label="Flipside Rush. Tap or press Space to flip gravity. P pauses the game."></canvas>
 <header class="toolbar">
-  <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button></div>
+  <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button><button id="worlds-open" aria-label="Practice a world you have reached">Worlds</button></div>
   <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
 </header>
 <section id="pause-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="panel">
@@ -52,6 +52,11 @@
   <button class="close-panel" id="goals-close-top" aria-label="Close goals">×</button>
   <h1 id="goals-title" tabindex="-1">A little further</h1><p id="career-summary">Small goals. New trails. Every run counts.</p><div id="goal-list"></div>
   <footer><button id="trail-default">Use original trail</button><button id="goals-close" class="primary">Done</button></footer>
+</div></section>
+<section id="worlds-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="worlds-title" hidden><div class="panel">
+  <button class="close-panel" id="worlds-close-top" aria-label="Close worlds">×</button>
+  <h1 id="worlds-title" tabindex="-1">Practice a world</h1><p>Worlds you have reached in a run. Practice runs are unranked, and a retry restarts the same world.</p><div id="world-list"></div>
+  <footer><button id="worlds-full-run">Full run from world 1</button><button id="worlds-close" class="primary">Done</button></footer>
 </div></section>
 <aside id="lesson" aria-live="polite" hidden><div id="lesson-title"></div><small id="lesson-copy"></small><button id="tutorial-skip">Skip tutorial</button></aside>
 <aside id="daily" aria-live="polite" hidden><div class="info"><span id="daily-title">Daily challenge</span><small id="daily-sub"></small></div><button id="daily-menu" hidden>Menu</button><button id="daily-share" hidden>Share</button><button id="daily-play" class="primary">Play daily</button></aside>
