@@ -47,9 +47,6 @@ async function startRun(page, { daily = false } = {}) {
 async function installBot(page, { chase = 1 } = {}) {
   await page.evaluate((chase) => {
     const G = 5200, V = 380, tap = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-    let held = null;   // a held arrow key, for zero-g steering
-    const hold = code => { if (code === held) return; if (held) window.dispatchEvent(new KeyboardEvent('keyup', { code: held }));
-      held = code; if (code) window.dispatchEvent(new KeyboardEvent('keydown', { code })); };
     window.__trace = [];
     setInterval(() => {
       const s = window.__fs(); if (s.state !== 'play') return;
@@ -63,17 +60,14 @@ async function installBot(page, { chase = 1 } = {}) {
       // Space zero-g (the game's ZERO_DRIFT): inside a zone, steer toward the next gate's gap by reversing the
       // drift; just before a zone, start from the surface nearer the first gap.
       const gates = s.obs.filter(r => r.gate); s.obs = s.obs.filter(r => !r.gate);
-      if (!(s.zero || []).some(z => z.x <= x0 + s.PS / 2 && z.x + z.w > x0)) hold(null);
       const zone = (s.zero || []).find(z => z.x - 1.2 * s.speed < x1 && z.x + z.w > x0);
       if (zone) {
         const I = s.cBot - s.cTop, yc = pl.y + s.PS / 2, inside = zone.x <= x0 + s.PS / 2;
         const next = gates.filter(r => r.x + r.w > x0 - 2).sort((a, b) => a.x - b.x)[0];
-        if (inside) {   // hold Up or Down toward the gap, let go once lined up (the game's zero-g steering)
-          const target = next ? s.cTop + next.gate.gc * I : yc, d = target - yc;
-          hold(Math.abs(d) < 6 ? null : d > 0 ? 'ArrowDown' : 'ArrowUp');
+        if (inside) {
+          if (next) { const target = s.cTop + next.gate.gc * I, want = target > yc ? 1 : -1; if (Math.abs(target - yc) > 8 && pl.g !== want) tap(); }
           return;
         }
-        hold(null);
         // before the zone: start from the surface nearer the first gap, but only when nothing else is in the way
         const busy = s.obs.some(r => !r.off && r.x < x1 + 0.4 * s.speed && r.x + r.w > x0 - 4);
         if (next && pl.grounded && !busy) { const target = s.cTop + next.gate.gc * I, want = target > yc ? 1 : -1;
