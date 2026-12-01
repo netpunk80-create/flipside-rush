@@ -10,22 +10,26 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Flipside Rush">
 <meta property="og:title" content="Flipside Rush">
-<meta property="og:description" content="Flip gravity. Ride the beat. One tap, from a neon grid to a nightmare. Free to play in your browser, with a daily challenge.">
+<meta property="og:description" content="One tap. Ten worlds. Flip gravity and ride the beat. Free to play in your browser, with a daily challenge.">
 <meta property="og:url" content="https://netpunk80-create.github.io/flipside-rush/">
-<meta property="og:image" content="https://netpunk80-create.github.io/flipside-rush/img/og-image.jpg">
+<meta property="og:image" content="https://netpunk80-create.github.io/flipside-rush/img/og-image-v2.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Flipside Rush: a yellow submarine racing between ice and coral in the Deep Sea world.">
+<meta property="og:image:alt" content="Flipside Rush: the neon cube, volcanic geysers, and a ghost in Nightmare. One tap. Ten worlds. Flip gravity.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="twitter:title" content="Flipside Rush">
+<meta name="twitter:description" content="One tap. Ten worlds. Flip gravity and ride the beat.">
+<meta name="twitter:image" content="https://netpunk80-create.github.io/flipside-rush/img/og-image-v2.jpg">
+<meta name="twitter:image:alt" content="Flipside Rush with Neon Grid, Volcano Core, and Nightmare artwork.">
+<link rel="icon" href="img/icon.svg?v=brand2" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png?v=brand2" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=brand2">
 <link rel="stylesheet" href="game.css">
 </head>
 <body data-mode="game">
 <canvas id="c" tabindex="0" aria-label="Flipside Rush. Tap or press Space to flip gravity. P pauses the game."></canvas>
 <header class="toolbar">
-  <div class="brand-group"><span class="brand">FLIPSIDE RUSH</span><button id="goals-open" aria-label="Goals and trails">Goals</button></div>
+  <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button></div>
   <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
 </header>
 <section id="pause-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="panel">
@@ -40,6 +44,7 @@
   <label class="row" for="motion-setting">Reduce motion and flashes<input id="motion-setting" type="checkbox"></label>
   <label class="row" for="tips-setting">First-time tips<input id="tips-setting" type="checkbox"></label>
   <small>Removes screen shake and warp flashes, and quiets background motion.</small>
+  <p class="orientation-note"><strong>On phones, play either way.</strong> Landscape is easier. Portrait is much harder.</p>
   <div class="row"><button id="tutorial-replay">Replay tutorial</button><small>Starts a practice lesson.</small></div>
   <footer><button id="settings-close" class="primary">Done</button></footer>
 </div></section>

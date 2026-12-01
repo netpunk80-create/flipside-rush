@@ -4,10 +4,38 @@ A one-tap gravity-flip runner with ten worlds, ending in Nightmare. Flip between
 
 **Play it:** https://netpunk80-create.github.io/flipside-rush/
 
+## Concealed Jungle dart launchers
+
+Jungle's recessed stone idols now hide a visible blowpipe among leaves and weathered carvings. The opening glows amber while targeting, a clearer dashed lane shows the shot direction, and a small breath puff accompanies firing. Darts have an ivory tip, dark-edged shaft, and red tail feathers. Reduced motion keeps the warning steady.
+
+Try `world-preview.html#jungle`. This update changes launcher drawing only; targeting, firing timing, and collisions are unchanged. See `docs/JUNGLE-LAUNCHER.md`. This full package includes the latest title/icon/link-preview refresh, phone orientation guidance, geysers, world badges, and Nightmare ghost.
+
+## Branding and text refresh
+
+The icon keeps its pink flip cube and cyan rails with sharper edges and restrained glow. The link preview now features Neon Grid, Volcano Core, and Nightmare. Custom geometric vector lettering connects the title screen, toolbar, and shared-link image. Long tips and death hints wrap rather than shrinking into tiny text; menus have clearer type and contrast.
+
+Phone players see **Play portrait or landscape. Portrait is much harder. Start in landscape.** on the start screen, with the same guidance in Settings. Short portrait screens reserve room above the daily card.
+
+See `docs/BRAND-REFRESH.md`. Install this release by uploading the updated root HTML pages, `game.js`, `game.css`, and the complete `img/` folder. It includes the previous geysers, world badges, and atmospheric ghost.
+
+## Lava geysers, world badges, and a Nightmare visitor
+
+Volcano now starts with one charging lava geyser, builds into alternating pairs, and finishes with longer eruption gauntlets mixed with lava pools. Sparks, a pressure bar, a projected eruption area, and a rising hiss announce each vent. Ride the opposite surface and let a jet pass behind you before flipping back.
+
+The end-screen world tiles now have illustrated symbols in their familiar colors. Nightmare has an occasional atmospheric ghost that flickers into view, whispers, and fades away. It has no collision; reduced motion uses a smooth fade.
+
+Try `world-preview.html#volcano` or `world-preview.html#nightmare`. See `docs/GEYSERS-BADGES-GHOST.md` for details and checks. Replace the shared `game.js` to install these changes.
+
+## Latest graphics and sound polish
+
+Volcano Core now has layered calderas, smoke, faceted basalt, clearer lava pools, and turquoise-rimmed fire opals. Nightmare has a veiled moon, ruined abbey, layered forest, detailed thorn hazards, and brighter wisps. Both worlds have more detailed player art and revised music and effects. Candy and Jungle pickups have stronger outlines; Space has clearer zero-g field boundaries and quieter field shading.
+
+Try `world-preview.html#volcano` or `world-preview.html#nightmare`, and use `music-preview.html` to hear the songs. See `docs/NEW-LEVELS-POLISH.md` for the changes and verification. The shared `game.js` contains the code changes; upload it to install this update.
+
 ## How to play
 
 - **Tap, click, or press Space** to flip gravity. You can only flip while touching the floor or ceiling.
-- **Play either way on phones.** Sideways, the track runs left to right and you flip between floor and ceiling. Upright, it turns into a vertical game: you ride near the top, obstacles rise toward you, and you flip between the left and right walls. Same courses, same difficulty; turning the phone mid-run pauses.
+- **Play either way on phones.** Sideways, the track runs left to right and you flip between floor and ceiling. Upright, it turns into a vertical game: you ride near the top, obstacles rise toward you, and you flip between the left and right walls. **Portrait is much harder; start in landscape.** Turning the phone mid-run pauses.
 - **Walls** block one side. Be on the other side when they reach you.
 - **Floating blocks** only hurt you while you are mid-flip.
 - **Switching walls** (dashed outline) jump to the other side just before they reach you. Watch the ghost outline.
@@ -45,7 +73,7 @@ Every 40 obstacles and orbs passed you warp to the next world. Near-miss bonuses
 | 6 | Jungle Ruins | Glowing scarab | Dart traps lock on to your lane and fire | Amber gems |
 | 7 | Candy Factory | Sugar cube | Gobstoppers bounce toward you; be opposite the pink ring | Wrapped candy |
 | 8 | Space Station | Maintenance drone | Zero-g zones: drift, tap to reverse mid-air, steer through gates | Battery cores |
-| 9 | Volcano Core | Fire salamander | The floor is lava: pools alternate floor and ceiling; flip as each ends to land just past it | Fire opals |
+| 9 | Volcano Core | Fire salamander | Charging lava geysers erupt across the corridor; alternating vents and lava pools demand flip-and-hold timing | Fire opals |
 | 10 | Nightmare | Tiny ship with a headlight | Darkness: your headlight fades and wisps recharge it; lightning flashes and glowing eyes give glimpses | Wisps |
 
 Each world has an original synthesized song with its own melody, instruments, and rhythm, plus themed sound effects. Obstacles land on the existing gameplay beat. Tempo starts at 115 BPM and keeps climbing toward 190 BPM as your score rises, so every loop is faster than the last.
