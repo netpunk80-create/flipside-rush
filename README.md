@@ -1,6 +1,6 @@
 # Flipside Rush
 
-A one-tap gravity-flip runner with nine worlds, ending in Nightmare. Flip between surfaces, dodge obstacles, collect orbs before the corridor closes in, and warp to the next world after 40 obstacles and orbs passed.
+A one-tap gravity-flip runner with ten worlds, ending in Nightmare. Flip between surfaces, dodge obstacles, collect orbs before the corridor closes in, and warp to the next world after 40 obstacles and orbs passed.
 
 **Play it:** https://netpunk80-create.github.io/flipside-rush/
 
@@ -24,12 +24,12 @@ A one-tap gravity-flip runner with nine worlds, ending in Nightmare. Flip betwee
 
   ```
   Flipside Rush Daily #12
-  🟦🟪🟩⬛⬛⬛⬛⬛⬛
+  🟦🟪🟩⬛⬛⬛⬛⬛⬛⬛
   87 pts · Stage 3
   https://netpunk80-create.github.io/flipside-rush/
   ```
 
-World icons show the stages reached: Neon Grid, Crystal Cave, Deep Sea, Clockwork Factory, Sky Ruins, Jungle Ruins, Space Station, Candy Factory, and Nightmare.
+World icons show the stages reached: Neon Grid, Crystal Cave, Deep Sea, Clockwork Factory, Sky Ruins, Jungle Ruins, Space Station, Candy Factory, Volcano Core, and Nightmare.
 
 ## Worlds
 
@@ -45,7 +45,8 @@ Every 40 obstacles and orbs passed you warp to the next world. Near-miss bonuses
 | 6 | Jungle Ruins | Glowing scarab | Dart traps lock on to your lane and fire | Amber gems |
 | 7 | Space Station | Maintenance drone | Zero-g zones: drift, tap to reverse mid-air, steer through gates | Battery cores |
 | 8 | Candy Factory | Sugar cube | Gobstoppers bounce toward you; be opposite the pink ring | Wrapped candy |
-| 9 | Nightmare | Tiny ship with a headlight | Darkness: your headlight fades and wisps recharge it; lightning flashes and glowing eyes give glimpses | Wisps |
+| 9 | Volcano Core | Fire salamander | The floor is lava: pools alternate floor and ceiling; flip as each ends to land just past it | Fire opals |
+| 10 | Nightmare | Tiny ship with a headlight | Darkness: your headlight fades and wisps recharge it; lightning flashes and glowing eyes give glimpses | Wisps |
 
 Each world has an original synthesized song with its own melody, instruments, and rhythm, plus themed sound effects. Obstacles land on the existing gameplay beat. Tempo starts at 115 BPM and keeps climbing toward 190 BPM as your score rises, so every loop is faster than the last.
 
@@ -58,7 +59,7 @@ No dependencies or build step. The game code lives in `game.js` and its styles i
 | Page | Purpose |
 |---|---|
 | `index.html` | The game, with the daily challenge |
-| `world-preview.html` | Practice runs starting in any world. Link straight to one with a name, e.g. `world-preview.html#sea` (`neon`, `cave`, `sea`, `factory`, `sky`, `jungle`, `space`, `candy`, `nightmare`). Unranked. |
+| `world-preview.html` | Practice runs starting in any world. Link straight to one with a name, e.g. `world-preview.html#sea` (`neon`, `cave`, `sea`, `factory`, `sky`, `jungle`, `space`, `candy`, `volcano`, `nightmare`). Unranked. |
 | `music-preview.html` | Every world's song, no obstacles |
 
 Each page sets a mode on its `<body data-mode="...">` tag, and `game.js` adapts. Open `index.html` in any modern browser, or serve the folder with any static web server. Best score is saved in the browser's local storage.
