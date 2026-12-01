@@ -1358,7 +1358,7 @@ function update(dt) {
     }
     updateTutorial();
 
-    if (world === 'sea' && Math.random() < 0.5) parts.push({ x: PX - 2, y: pcy + (Math.random() - 0.5) * 8, vx: -60, vy: -40 - Math.random() * 40, life: 0.7, max: 0.7, size: 2 + Math.random() * 3, col: 'rgba(210,240,255,A)', ring: true });
+    if (world === 'sea' && Math.random() < (liteFX ? 0.25 : 0.5)) parts.push({ x: PX - 2, y: pcy + (Math.random() - 0.5) * 8, vx: -60, vy: -40 - Math.random() * 40, life: 0.7, max: 0.7, size: 2 + Math.random() * 3, col: 'rgba(210,240,255,A)', ring: true });
     if (world === 'factory' && !settings.reducedMotion && Math.random() < .3) parts.push({ x: PX + 2, y: pcy + (Math.random() - .5) * 8, vx: -60, vy: (Math.random() - .5) * 35, life: .3, max: .3, size: 1.5, col: 'rgba(255,193,103,A)' });
     if (cave) parts.push({ x: PX + 1, y: pcy + 3 * Math.cos(p.rot) + (Math.random() - 0.5) * 4, vx: -140 - Math.random() * 80, vy: (Math.random() - 0.5) * 30, life: 0.28, max: 0.28, size: 2 + Math.random() * 3, hue: 35 });
     trail.push({ x: pcx, y: pcy });
@@ -1402,7 +1402,11 @@ function land(y, surf) {
 }
 
 // ---------- Render ----------
-function glow(color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
+// Phones get a lighter Deep Sea: no glow blur, simpler light shafts and edges, fewer bubbles. Its many blurred,
+// clipped and translucent layers made it the one world that stuttered on phone GPUs. Set once per frame in render().
+const touchDevice = matchMedia('(pointer: coarse)');
+let liteFX = false;
+function glow(color, blur) { ctx.shadowColor = color; ctx.shadowBlur = liteFX ? 0 : blur; }
 
 const taper = f => 0.42 + 0.58 * Math.min(1, f / 0.65); // cave spike width (fraction) at depth f from the tip
 function edgeN(wx, s) { return 2 + 3 * Math.sin(wx * 0.031 + s) + 2 * Math.sin(wx * 0.077 + s * 2.1) + 1.5 * Math.sin(wx * 0.19 + s * 3.7); }
@@ -1706,13 +1710,12 @@ function seaBG(scroll, hue, pulse) {
   g.addColorStop(0, '#124962'); g.addColorStop(0.4, '#092c44'); g.addColorStop(1, '#061c30');
   ctx.fillStyle = g; ctx.fillRect(0, cTop, W, cBot - cTop);
   // Broad soft shafts with a brighter core, fading before the floor.
-  const ps = scroll * 0.12;
+  const ps = scroll * 0.12, ray = ctx.createLinearGradient(0, cTop, 0, cBot);   // one gradient serves every shaft
+  ray.addColorStop(0, 'rgba(109,216,224,0.13)'); ray.addColorStop(1, 'rgba(51,130,159,0)');
   for (let i = Math.floor(ps / 210) - 1; i <= Math.ceil((ps + W) / 210); i++) {
     const x = i * 210 - ps + Math.sin(clock * 0.3 + i) * 20;
-    const ray = ctx.createLinearGradient(0, cTop, 0, cBot);
-    ray.addColorStop(0, 'rgba(109,216,224,0.13)'); ray.addColorStop(1, 'rgba(51,130,159,0)');
     artPoly([[x, cTop], [x + 28, cTop], [x + 220, cBot], [x + 60, cBot]], ray);
-    artPoly([[x + 8, cTop], [x + 15, cTop], [x + 155, cBot], [x + 100, cBot]], ray);
+    if (!liteFX) artPoly([[x + 8, cTop], [x + 15, cTop], [x + 155, cBot], [x + 100, cBot]], ray);
   }
   // Sunken arcade in the far background.
   const ruins = scroll * 0.18;
@@ -1733,7 +1736,7 @@ function seaBG(scroll, hue, pulse) {
           ctx.beginPath(); ctx.moveTo(x + k * 10, cBot);
           for (let j = 1; j <= 9; j++) ctx.lineTo(x + k * 10 + Math.sin(clock * 0.9 + i + j * 0.5) * j * 1.4, cBot - height * j / 9);
           ctx.strokeStyle = layer ? '#235c62' : '#1b4956'; ctx.lineWidth = 3 + layer * 2; ctx.stroke();
-          for(let leaf=2;leaf<=7;leaf+=2)extraLeaf(x+k*10+Math.sin(clock*.9+i+leaf*.5)*leaf*1.4,cBot-height*leaf/9,3+layer,15+layer*3,leaf%4?-.65:.65,layer?'rgba(50,112,103,.55)':'rgba(35,83,88,.5)');
+          if(!liteFX)for(let leaf=2;leaf<=7;leaf+=2)extraLeaf(x+k*10+Math.sin(clock*.9+i+leaf*.5)*leaf*1.4,cBot-height*leaf/9,3+layer,15+layer*3,leaf%4?-.65:.65,layer?'rgba(50,112,103,.55)':'rgba(35,83,88,.5)');
         }
       }
     }
@@ -1758,7 +1761,7 @@ function seaEdges(scroll, rail, pulse, yMin, yMax) {
   let g = ctx.createLinearGradient(0, cTop, 0, cTop - 90);
   g.addColorStop(0, '#81bcc9'); g.addColorStop(0.15, '#2c617b'); g.addColorStop(1, '#091c30');
   ctx.fillStyle = g; edgeBand(cTop, -1, 2.2, yMin, scroll); ctx.fill();
-  ctx.save(); edgeBand(cTop, -1, 2.2, yMin, scroll); ctx.clip();
+  ctx.save(); if (!liteFX) { edgeBand(cTop, -1, 2.2, yMin, scroll); ctx.clip(); }
   for (let i = Math.floor(scroll / 75) - 1; i <= Math.ceil((scroll + W) / 75); i++) {
     const x = i * 75 - scroll;
     const depth = 18 + hash(i) * 50;
@@ -1768,7 +1771,7 @@ function seaEdges(scroll, rail, pulse, yMin, yMax) {
   g = ctx.createLinearGradient(0, cBot, 0, cBot + 100);
   g.addColorStop(0, '#3d7576'); g.addColorStop(0.2, '#23454e'); g.addColorStop(1, '#091b28');
   ctx.fillStyle = g; edgeBand(cBot, 1, 5.9, yMax, scroll); ctx.fill();
-  ctx.save(); edgeBand(cBot, 1, 5.9, yMax, scroll); ctx.clip();
+  ctx.save(); if (!liteFX) { edgeBand(cBot, 1, 5.9, yMax, scroll); ctx.clip(); }
   for (let i = Math.floor(scroll / 62) - 1; i <= Math.ceil((scroll + W) / 62); i++) {
     const x = i * 62 - scroll;
     ctx.fillStyle = '#29404e'; ctx.beginPath(); ctx.ellipse(x + 20, cBot + 38, 32, 14, -0.2, 0, Math.PI * 2); ctx.fill();
@@ -2307,6 +2310,7 @@ function worldXform() {
   ctx.translate(0, offY);
 }
 function render() {
+  liteFX = touchDevice.matches && worldNow() === 'sea';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#05060f';
