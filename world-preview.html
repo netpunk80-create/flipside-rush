@@ -71,8 +71,8 @@
   <button data-world="4" aria-pressed="false">4 · Factory</button>
   <button data-world="5" aria-pressed="false">5 · Sky</button>
   <button data-world="6" aria-pressed="false">6 · Jungle</button>
-  <button data-world="7" aria-pressed="false">7 · Space</button>
-  <button data-world="8" aria-pressed="false">8 · Candy</button>
+  <button data-world="7" aria-pressed="false">7 · Candy</button>
+  <button data-world="8" aria-pressed="false">8 · Space</button>
   <button data-world="9" aria-pressed="false">9 · Volcano</button>
   <button data-world="10" aria-pressed="false">10 · Nightmare</button>
   <button id="preview-sound" aria-pressed="false">Sound off</button>
@@ -83,7 +83,7 @@
 // Preview controls: jump to any world (or open one from the link, e.g. world-preview.html#sea), and a Sound toggle that starts off.
 (() => {
   const F = window.Flipside, picker = document.getElementById('world-picker'), soundBtn = document.getElementById('preview-sound');
-  const NAMES = ['neon', 'cave', 'sea', 'factory', 'sky', 'jungle', 'space', 'candy', 'volcano', 'nightmare'];
+  const NAMES = ['neon', 'cave', 'sea', 'factory', 'sky', 'jungle', 'candy', 'space', 'volcano', 'nightmare'];
   const fromHash = () => NAMES.indexOf(location.hash.slice(1).toLowerCase()) + 1;   // 0 when the link names no world
   const go = st => { F.previewWorld(st); if (location.hash.slice(1) !== NAMES[st - 1]) history.replaceState(null, '', '#' + NAMES[st - 1]); for (const b of picker.querySelectorAll('[data-world]')) b.setAttribute('aria-pressed', String(+b.dataset.world === st)); };
   const label = () => { soundBtn.textContent = F.isMuted() ? 'Sound off' : 'Sound on'; soundBtn.setAttribute('aria-pressed', String(!F.isMuted())); };

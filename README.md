@@ -29,7 +29,7 @@ A one-tap gravity-flip runner with ten worlds, ending in Nightmare. Flip between
   https://netpunk80-create.github.io/flipside-rush/
   ```
 
-World icons show the stages reached: Neon Grid, Crystal Cave, Deep Sea, Clockwork Factory, Sky Ruins, Jungle Ruins, Space Station, Candy Factory, Volcano Core, and Nightmare.
+World icons show the stages reached: Neon Grid, Crystal Cave, Deep Sea, Clockwork Factory, Sky Ruins, Jungle Ruins, Candy Factory, Space Station, Volcano Core, and Nightmare.
 
 ## Worlds
 
@@ -43,8 +43,8 @@ Every 40 obstacles and orbs passed you warp to the next world. Near-miss bonuses
 | 4 | Clockwork Factory | Small robot | Piston gauntlets: ceiling and floor take turns slamming (tick, tick, SLAM) | Energy cells |
 | 5 | Sky Ruins | Golden glider | Sun pendulums sweep the far surface as you pass | Sunstones |
 | 6 | Jungle Ruins | Glowing scarab | Dart traps lock on to your lane and fire | Amber gems |
-| 7 | Space Station | Maintenance drone | Zero-g zones: drift, tap to reverse mid-air, steer through gates | Battery cores |
-| 8 | Candy Factory | Sugar cube | Gobstoppers bounce toward you; be opposite the pink ring | Wrapped candy |
+| 7 | Candy Factory | Sugar cube | Gobstoppers bounce toward you; be opposite the pink ring | Wrapped candy |
+| 8 | Space Station | Maintenance drone | Zero-g zones: drift, tap to reverse mid-air, steer through gates | Battery cores |
 | 9 | Volcano Core | Fire salamander | The floor is lava: pools alternate floor and ceiling; flip as each ends to land just past it | Fire opals |
 | 10 | Nightmare | Tiny ship with a headlight | Darkness: your headlight fades and wisps recharge it; lightning flashes and glowing eyes give glimpses | Wisps |
 
