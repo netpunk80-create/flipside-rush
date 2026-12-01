@@ -42,24 +42,24 @@ const diff = () => 1 - Math.exp(-progress / 40);
 const STAGE_LEN = 40;
 const stageOf = s => Math.floor(s / STAGE_LEN) + 1;
 let dispHue = 190, banner = null, dust = [];
-const WORLDS = ['neon','cave','sea','factory','sky','jungle','space','candy'];
+const WORLDS = ['neon','cave','sea','factory','sky','jungle','space','candy','nightmare'];   // Nightmare stays last: the finale
 const worldOf = st => WORLDS[(st - 1) % WORLDS.length];
 const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
-const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY' };
+const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY',nightmare:'NIGHTMARE' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
-const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'pistons slam on the beat · flip between slams',5:'sun pendulums sweep the far surface · ride the side they hang from',6:'glowing idols fire darts down your lane · flip away',7:'zero-g zones · tap mid-air to steer through the gaps',8:'gobstoppers bounce toward you · be opposite the pink ring'};
+const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'pistons slam on the beat · flip between slams',5:'sun pendulums sweep the far surface · ride the side they hang from',6:'glowing idols fire darts down your lane · flip away',7:'zero-g zones · tap mid-air to steer through the gaps',8:'gobstoppers bounce toward you · be opposite the pink ring',9:'your headlight fades · grab glowing orbs to recharge it'};
 // warp timeline (seconds): card 0-1.4, warp 1.4-2.4, whiteout peak 2.4 (world swaps), title 2.4-4.2
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
 const NEON_HUES = [190, 330, 140];
-const WORLD_HUE = {cave:290,sea:195,factory:35,sky:43,jungle:142,space:265,candy:328};
+const WORLD_HUE = {cave:290,sea:195,factory:35,sky:43,jungle:142,space:265,candy:328,nightmare:228};
 const hueFor = st => { const w = worldOf(st); return w === 'neon' ? NEON_HUES[Math.floor((st - 1) / WORLDS.length) % 3] : WORLD_HUE[w]; };
 const TAPER_W = { cave: 1, sea: 1 };   // worlds whose walls are tapered spikes
 const ROUND_M = { cave: 1, sea: 1 };   // worlds whose floating blocks are round
-const DUST_COL = {cave:'170,150,200',sea:'200,230,255',factory:'231,176,102',sky:'230,231,202',jungle:'190,211,147',space:'192,187,240',candy:'255,213,229'};
-const AUD = {neon:{echo:.13,cut:18000,delay:.75},cave:{echo:.36,cut:14000,delay:.75},sea:{echo:.28,cut:5200,delay:1.5},factory:{echo:.17,cut:11000,delay:.75},sky:{echo:.25,cut:14000,delay:.75},jungle:{echo:.15,cut:10000,delay:.5},space:{echo:.34,cut:7500,delay:1.5},candy:{echo:.16,cut:15000,delay:.75}};
-const WORLD_NAME = {neon:'back on the grid',cave:'the crystal caves',sea:'the deep sea',factory:'the clockwork factory',sky:'the sky ruins',jungle:'the jungle ruins',space:'the space station',candy:'the candy factory'};
+const DUST_COL = {cave:'170,150,200',sea:'200,230,255',factory:'231,176,102',sky:'230,231,202',jungle:'190,211,147',space:'192,187,240',candy:'255,213,229',nightmare:'130,140,180'};
+const AUD = {neon:{echo:.13,cut:18000,delay:.75},cave:{echo:.36,cut:14000,delay:.75},sea:{echo:.28,cut:5200,delay:1.5},factory:{echo:.17,cut:11000,delay:.75},sky:{echo:.25,cut:14000,delay:.75},jungle:{echo:.15,cut:10000,delay:.5},space:{echo:.34,cut:7500,delay:1.5},candy:{echo:.16,cut:15000,delay:.75},nightmare:{echo:.42,cut:3800,delay:1.5}};
+const WORLD_NAME = {neon:'back on the grid',cave:'the crystal caves',sea:'the deep sea',factory:'the clockwork factory',sky:'the sky ruins',jungle:'the jungle ruins',space:'the space station',candy:'the candy factory',nightmare:'the nightmare'};
 const stageInfo = st => WORLD_NAME[worldOf(st)] + (st>WORLDS.length?' · faster now':'');
 let lightning = 0;
 const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -97,7 +97,8 @@ const GOALS = [
   {id:'jungle-arrival',title:'Into the canopy',copy:'Reach Jungle Ruins.',trail:'Fern',hue:142,target:1,value:c=>c.visited.includes('jungle')?1:0},
   {id:'space-arrival',title:'Orbital',copy:'Reach Space Station.',trail:'Ion',hue:265,target:1,value:c=>c.visited.includes('space')?1:0},
   {id:'candy-arrival',title:'Sweet arrival',copy:'Reach Candy Factory.',trail:'Sherbet',hue:328,target:1,value:c=>c.visited.includes('candy')?1:0},
-  {id:'grand-tour',title:'The grand tour',copy:'Visit all eight worlds.',trail:'Aurora',hue:185,target:8,value:c=>c.visited.length}
+  {id:'nightmare-arrival',title:'Into the dark',copy:'Reach Nightmare.',trail:'Ember',hue:22,target:1,value:c=>c.visited.includes('nightmare')?1:0},
+  {id:'grand-tour',title:'The grand tour',copy:'Visit every world.',trail:'Aurora',hue:185,target:WORLDS.length,value:c=>c.visited.length}
 ];
 const savedCareer = readStore('flipside_rush_progress_v1', {});
 const safeCount = n => Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
@@ -120,8 +121,8 @@ let freshSide = false; // after a warp the player may be on either surface
 const DAILY_EPOCH = Date.UTC(2026, 10, 29);                 // Daily #1
 const GAME_URL = 'https://netpunk80-create.github.io/flipside-rush/';
 // One colored tile per world, in the share text and on the end screen (the same colors in both).
-const WORLD_EMOJI = {neon:'🟦',cave:'🟪',sea:'🟩',factory:'🟧',sky:'🟨',jungle:'🟫',space:'⬜',candy:'🟥'};
-const WORLD_TILE = {neon:'#3d8bff',cave:'#a35cff',sea:'#2fbf71',factory:'#ff8a2a',sky:'#ffd23f',jungle:'#a0703c',space:'#e8ecf5',candy:'#ff4d5e'};
+const WORLD_EMOJI = {neon:'🟦',cave:'🟪',sea:'🟩',factory:'🟧',sky:'🟨',jungle:'🟫',space:'⬜',candy:'🟥',nightmare:'🌑'};
+const WORLD_TILE = {neon:'#3d8bff',cave:'#a35cff',sea:'#2fbf71',factory:'#ff8a2a',sky:'#ffd23f',jungle:'#a0703c',space:'#e8ecf5',candy:'#ff4d5e',nightmare:'#5a5f86'};
 function worldTiles(st, cx, y) {   // the worlds this run reached; a loop count when it went round more than once
   const n = WORLDS.length, s = 16, gap = 6, w = n * s + (n - 1) * gap, x0 = cx - w / 2, loops = Math.floor((st - 1) / n) + 1;
   for (let k = 1; k <= n; k++) {
@@ -276,6 +277,39 @@ const zeroAt = beat => zeroZones.find(z => beat >= z.b && beat <= z.e);
 const ZERO_STICKY = 0.4;
 const nextGate = () => { let g = null; for (const o of obs) if (o.gate && o.floor && o.b + o.wb > beatPos - PS / 2 / PPB && (!g || o.b < g.b)) g = o; return g; };
 const linedUp = (g, py) => g && Math.abs(py + PS / 2 - (cTop + g.gc * (cBot - cTop))) <= gateGap() / 2 - PS / 2;
+// Nightmare: the world is dark. Your headlight lights a cone ahead whose reach follows `light` (1 full, 0 empty).
+// Light drains over LIGHT_DRAIN seconds and each orb (a wisp) restores LIGHT_ORB; wisps also glow. Lightning on
+// every 4th beat lifts the dark for a moment, and pairs of eyes mark every obstacle, so nothing is ever invisible.
+const LIGHT_DRAIN = 20, LIGHT_ORB = 0.3;
+let light = 1, inNightmare = false, darkCv = null, dctx = null, lastBolt = -1;
+const boltAt = () => { const ph = beatPos % 4; return settings.reducedMotion ? Math.max(0, 1 - Math.abs(ph - 0.25) / 0.6) * 0.7 : Math.max(0, 1 - ph / 0.35); };
+function drawDarkness() {
+  if (!darkCv || darkCv.width !== cv.width || darkCv.height !== cv.height) { darkCv = document.createElement('canvas'); darkCv.width = cv.width; darkCv.height = cv.height; dctx = darkCv.getContext('2d'); }
+  const m = ctx.getTransform(), bolt = state === 'play' ? boltAt() : 0.35;
+  dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, darkCv.width, darkCv.height);
+  dctx.fillStyle = `rgba(2,3,9,${0.95 * (1 - 0.82 * bolt)})`; dctx.fillRect(0, 0, darkCv.width, darkCv.height);
+  dctx.setTransform(m); dctx.globalCompositeOperation = 'destination-out';
+  dctx.save(); dctx.beginPath(); dctx.rect(-60, cTop, W + 120, cBot - cTop); dctx.clip();   // light stays inside the corridor
+  const hole = (x, y, rad, a) => { const g = dctx.createRadialGradient(x, y, 1, x, y, rad); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); dctx.fillStyle = g; dctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+  const px = PX + PS * 0.85, py = player.y + PS / 2, reach = 85 + 340 * light, half = 0.42;
+  const beam = dctx.createRadialGradient(px, py, 2, px, py, reach); beam.addColorStop(0, 'rgba(0,0,0,.97)'); beam.addColorStop(0.55, `rgba(0,0,0,${0.6 + 0.3 * light})`); beam.addColorStop(1, 'rgba(0,0,0,0)');
+  dctx.fillStyle = beam; dctx.beginPath(); dctx.moveTo(px, py); dctx.arc(px, py, reach, -half, half); dctx.closePath(); dctx.fill();
+  hole(PX + PS / 2, py, 50, 0.7);   // a little spill around the ship
+  for (const o of orbs) if (!o.got) { const ox = sx(o.b); if (ox > -120 && ox < W + 120) hole(ox, orbY(o), 105, 0.9); }
+  dctx.restore();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(darkCv, 0, 0); ctx.restore();
+  // eyes in the dark: every obstacle shows a faint outline and a blinking pair of eyes
+  ctx.save(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(130,150,215,0.16)';
+  for (const o of obs) {
+    const r = rect(o); if (r.off || r.x > W + 10 || r.x + r.w < -10 || r.h < 4) continue;
+    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    const open = settings.reducedMotion || hash(o.seed + Math.floor(t * 1.3 + o.seed)) > 0.12; if (!open) continue;
+    const ey = o.type === 'wall' ? (o.floor ? r.y + 14 : r.y + r.h - 14) : r.y + r.h / 2, ex = r.x + r.w / 2;
+    glow('#ff5a4f', 8); ctx.fillStyle = 'rgba(255,110,95,0.9)';
+    ctx.beginPath(); ctx.ellipse(ex - 7, ey, 3.4, 2.1, 0, 0, Math.PI * 2); ctx.ellipse(ex + 7, ey, 3.4, 2.1, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.shadowBlur = 0; ctx.restore();
+}
 // Jungle dart traps: carved heads sit in both surfaces. When the trap is DART_LEAD seconds away, the head on
 // your side locks on and glows; DART_WARN seconds later it fires a dart down that lane, flying at
 // DART_SPEED times the scroll speed. From lock to impact is about 0.8 s: flip out of the lane.
@@ -413,6 +447,7 @@ const TIPS = {
   switch: ['Switching wall', 'Dashed walls jump to the other side. Watch the ghost outline.'],
   mid: ['Floating block', 'Floating blocks only hit you mid-flip. Stay on a surface to pass.'],
   bounce: ['Gobstopper', 'It bounces toward you. The pink ring marks where it lands as it reaches you: be on the other side.'],
+  dark: ['Lights out', 'Your headlight fades. Grab the glowing wisps to recharge it. Lightning lights the way for a moment, and eyes mark every wall.'],
   zerog: ['Zero gravity', 'You float slowly, and a tap reverses your drift even mid-air. Steer through the gaps.'],
   dart: ['Dart trap', 'When a carved head glows on your side, a dart is coming down your lane. Flip out of the way.'],
   sunswing: ['Sun pendulum', 'The weight sweeps the far surface at the bottom of its swing. Ride the side it hangs from, and flip while it swings away.'],
@@ -436,6 +471,7 @@ function checkTips() {
     const r = o.dart ? { x: sx(o.sb) } : rect(o); if ((r.off && !o.dart) || !inView(r.x)) continue;
     found = { id, ref: o }; break;
   }
+  if (!found && !tipsSeen.dark && worldNow() === 'nightmare' && !tr) found = { id: 'dark' };
   if (!found && !tipsSeen.zerog) for (const z of zeroZones) if (inView(sx(z.b))) { found = { id: 'zerog', zone: z }; break; }
   if (!found && !tipsSeen.current) for (const c of currents) if (inView(sx(c.b))) { found = { id: 'current', cur: c }; break; }
   if (!found && !tipsSeen.squeeze && hh < 95) found = { id: 'squeeze' };
@@ -544,9 +580,9 @@ function planNext() {
     let pattern;
     if(opening) pattern={name:'First steps',steps:['flip','hold','flip','detour','hold','flip']};
     else if((world!=='neon'||st>WORLDS.length)&&(worldChallengeStage!==st||genRandom()<0.32)) {
-      pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Piston gauntlet',sky:'Sunstone passage',jungle:'Dart gallery',space:'Zero-g field',candy:'Gobstopper barrage'})[world],steps:({
+      pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Piston gauntlet',sky:'Sunstone passage',jungle:'Dart gallery',space:'Zero-g field',candy:'Gobstopper barrage',nightmare:'Lights out'})[world],steps:({
         cave:['rockfall','rockfall','hold','rockfall','detour'],sea:['current','hold','flip','detour'],factory:['pistons','hold','flip','detour'],sky:['sun','sun2','hold','detour'],
-        jungle:['dart','dart','hold','dart','detour'],space:['zerog','hold','detour'],candy:['gob','gob','gob','hold','detour']})[world]};worldChallengeStage=st;
+        jungle:['dart','dart','hold','dart','detour'],space:['zerog','hold','detour'],candy:['gob','gob','gob','hold','detour'],nightmare:['flip','detour','flip','hold','detour']})[world]};worldChallengeStage=st;
     }
     else pattern=PATTERNS[Math.floor(genRandom()*PATTERNS.length)];
     patternName=pattern.name;patternQueue=pattern.steps.slice();
@@ -810,6 +846,10 @@ sky:{title:'Above the Clouds',meter:16,tonic:74,level:1.18,
    roots:[41,46,43,48,41,38,46,48],
    chords:[[57,60,65],[58,62,65],[58,62,67],[60,64,67],[57,60,65],[57,62,65],[58,62,65],[60,64,67]],
    melodies:[[0,4,7,9,12,7,4,2],[4,7,9,12,14,12,9,7],[12,9,7,4,7,9,7,4],[7,4,2,0,2,4,2,0]]},
+  nightmare:{title:'Lights Out',meter:32,tonic:74,level:1.15,
+   roots:[38,38,34,37,38,41,34,33],
+   chords:[[50,53,57],[50,53,56],[46,50,53],[49,52,56],[50,53,57],[53,56,60],[46,50,53],[45,49,52]],
+   melodies:[[0,3,7,6],[3,8,7,1],[0,-1,3,2],[7,6,3,-1]]},
 };
 function musicNote(type, note, tm, dur, vol, cutoff = 0, attack = 0.003) {
   const f = mtof(note);
@@ -906,6 +946,14 @@ function playExtraSong(world,song,i,bar,root,chord,melody,tm,six){
   if(i%4===0)musicNote('sawtooth',root+(i%8===4?12:0),tm,six*2,.068,620);
   if(i===0)for(const note of chord){musicNote('sine',note,tm,six*30,.026,0,.35);musicNote('triangle',note-12,tm,six*29,.009,1100,.3);}
   const n=[0,10,20,28].indexOf(i);if(n>=0){musicNote('sine',song.tonic+melody[n],tm,six*8,.072,0,.04);musicNote('triangle',song.tonic+melody[n]+12,tm,six*3,.012,2800,.015);}
+ }else if(world==='nightmare'){
+  // A slow, sparse lullaby gone wrong: a heartbeat bass, a detuned music box, and wind.
+  if(i===0||i===3)osc('sine',i===0?70:58,30,tm,.22,i===0?.34:.22,themeBus);
+  if(i===16)noise(tm,.9,.03,'bandpass',600,themeBus);
+  if(i===0){musicNote('sine',root,tm,six*30,.11,0,.4);for(const note of chord)musicNote('triangle',note,tm,six*31,.016,900,.5);}
+  const n=[0,8,16,24].indexOf(i);
+  if(n>=0){const note=song.tonic+melody[n];crystalTone(note,tm,six*10,.06);crystalTone(note+.3,tm+.012,six*6,.018);}
+  if(bar%2===1&&i===28)crystalTone(chord[1]+12,tm,six*5,.025);
  }else{
   if(i%4===0)osc('sine',125,45,tm,.18,.28,themeBus);
   if(i===4||i===12)noise(tm,.07,.07,'bandpass',2200,themeBus);
@@ -917,13 +965,15 @@ function playExtraSong(world,song,i,bar,root,chord,melody,tm,six){
 }
 function extraFlipSound(world,up){
  const n=now();
+ if(world==='nightmare'){effectSweep(up?300:900,up?900:300,n,.16,.05,'bandpass');effectTone('sine',up?160:260,up?260:160,n,.12,.07);return;}
  if(world==='sky'){effectSweep(1100,2300,n,.12,.022);effectTone('sine',up?380:760,up?760:380,n,.13,.095,0,.015);}
  else if(world==='jungle'){effectTone('triangle',up?210:440,up?440:210,n,.1,.105,1800);effectTone('sine',380,350,n,.065,.025);}
  else if(world==='space'){effectTone('sine',up?230:1100,up?1100:230,n,.12,.1);effectTone('square',600,900,n,.045,.018,2000);}
  else{effectTone('sine',up?420:780,up?950:330,n,.1,.11);effectTone('sine',1050,700,n+.02,.05,.035);}
 }
 function extraLandSound(world){
- const n=now();effectTone(world==='space'?'triangle':'sine',world==='candy'?210:130,world==='candy'?100:65,n,.09,.09,1500);
+ const n=now();
+ if(world==='nightmare'){effectTone('sine',95,48,n,.12,.1,900);noise(n,.06,.02,'lowpass',700,sfxBus);return;}effectTone(world==='space'?'triangle':'sine',world==='candy'?210:130,world==='candy'?100:65,n,.09,.09,1500);
  if(world==='sky')noise(n,.055,.022,'highpass',2800,sfxBus);
  else if(world==='jungle')noise(n,.05,.045,'lowpass',1500,sfxBus);
  else if(world==='space')effectTone('sine',620,590,n,.045,.025);
@@ -1013,6 +1063,14 @@ const sfx = {
   switchWarn() {
     if (!play()) return;
     const n = now(); effectTone('sine', 880, 880, n, 0.055, 0.07); effectTone('sine', 1174, 1174, n + 0.09, 0.055, 0.07);
+  },
+  thunder() {   // a low rumble with each lightning flash
+    if (!play()) return;
+    noise(now(), 0.7, 0.05, 'lowpass', 260, sfxBus); effectTone('sine', 55, 32, now(), 0.6, 0.06);
+  },
+  heartbeat() {   // when your light runs low
+    if (!play()) return;
+    effectTone('sine', 70, 40, now(), 0.12, 0.11); effectTone('sine', 62, 36, now() + 0.17, 0.12, 0.08);
   },
   dartLock() {
     if (!play()) return;
@@ -1365,11 +1423,17 @@ function update(dt) {
         addPoint(PX + PS / 2, p.g === 1 ? p.y - 16 : p.y + PS + 16, o.near ? '+3 ' + o.near.toUpperCase() + '!' : '+1', o.near ? 3 : 1);
       }
     }
+    if (worldNow() === 'nightmare') {
+      if (!inNightmare) { inNightmare = true; light = 1; }
+      if (!tip && !tr) light = Math.max(0, light - dt / LIGHT_DRAIN);
+      const bolt = Math.floor(beatPos / 4); if (bolt !== lastBolt) { lastBolt = bolt; sfx.thunder(); }
+      if (light < 0.3 && Math.floor(beatPos) !== p.lastBeat) { p.lastBeat = Math.floor(beatPos); if (p.lastBeat % 2 === 0) sfx.heartbeat(); }
+    } else inNightmare = false;
     const pcx = PX + PS / 2, pcy = p.y + PS / 2;
     for (const o of orbs) {
       const ox = sx(o.b), oy = orbY(o);
       if (!o.got && Math.hypot(ox - pcx, oy - pcy) < 27) {
-        o.got = true; stageOrbs++; recordOrb(); push += ORB_PUSH + 10 * diff(); orbFlash = 1; sfx.orb();
+        o.got = true; stageOrbs++; recordOrb(); push += ORB_PUSH + 10 * diff(); orbFlash = 1; sfx.orb(); if (inNightmare) light = Math.min(1, light + LIGHT_ORB);
         burst(ox, oy, 24, 50, 320, 0.6, 4);
         rings.push({ x: ox, y: oy, r: 8, life: 0.5, max: 0.5, hue: 50 });
         addPoint(ox, oy - 24, '+1 ↕');
@@ -2024,7 +2088,8 @@ const EXTRA_WORLDS={
  sky:{title:'SKY RUINS',hue:43,edge:'#f2cf88',ink:'#36708b',stone:'#f3e4c4',shade:'#b0b7aa',accent:'#4dabb6',pickup:'Sunstone'},
  jungle:{title:'JUNGLE RUINS',hue:142,edge:'#bbdb78',ink:'#143f30',stone:'#758572',shade:'#334d40',accent:'#d3bd69',pickup:'Amber gem'},
  space:{title:'SPACE STATION',hue:265,edge:'#c8b5ff',ink:'#181731',stone:'#aeb9ce',shade:'#43516f',accent:'#66e3ec',pickup:'Battery core'},
- candy:{title:'CANDY FACTORY',hue:328,edge:'#ffbedc',ink:'#643454',stone:'#ffd2d4',shade:'#ba7698',accent:'#9ce9de',pickup:'Wrapped candy'}
+ candy:{title:'CANDY FACTORY',hue:328,edge:'#ffbedc',ink:'#643454',stone:'#ffd2d4',shade:'#ba7698',accent:'#9ce9de',pickup:'Wrapped candy'},
+ nightmare:{title:'NIGHTMARE',hue:228,edge:'#6f7fae',ink:'#04050b',stone:'#262a40',shade:'#12141f',accent:'#8fa3e0',pickup:'Wisp'}
 };
 function extraLeaf(x,y,w,h,angle,color){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-w,-h*.2,-w*.65,-h*.9,0,-h);ctx.bezierCurveTo(w*.65,-h*.9,w,-h*.2,0,0);ctx.fill();ctx.restore();}
 function extraCloud(x,y,size,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,size,size*.22,0,0,Math.PI*2);ctx.ellipse(x-size*.3,y-size*.12,size*.39,size*.29,0,0,Math.PI*2);ctx.ellipse(x+size*.17,y-size*.2,size*.4,size*.34,0,0,Math.PI*2);ctx.fill();}
@@ -2100,8 +2165,30 @@ function candyBG(scroll){
  }
  ctx.restore();
 }
+function nightmareBG(scroll){
+ // A dead forest under a hidden moon. Mostly lost in the dark; lightning and your light reveal it.
+ extraSceneClip();const mid=(cTop+cBot)/2,clock=settings.reducedMotion?0:t;
+ const g=ctx.createLinearGradient(0,cTop,0,cBot);g.addColorStop(0,'#101428');g.addColorStop(.6,'#0a0c18');g.addColorStop(1,'#07080f');ctx.fillStyle=g;ctx.fillRect(0,cTop,W,cBot-cTop);
+ const far=scroll*.12,near=scroll*.3;
+ for(let i=Math.floor(far/160)-1;i<=Math.ceil((far+W)/160);i++){   // far trees
+  const x=i*160-far+hash(i)*60,h=(cBot-cTop)*(.45+hash(i*2.3)*.35);ctx.strokeStyle='#161b31';ctx.lineWidth=9;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x,cBot);ctx.lineTo(x+6,cBot-h);ctx.stroke();ctx.lineWidth=3;
+  for(let k=0;k<4;k++){const y=cBot-h*(.45+k*.14),d=(k%2?1:-1)*(18+hash(i+k)*26);ctx.beginPath();ctx.moveTo(x+4,y);ctx.quadraticCurveTo(x+d*.6,y-12,x+d,y-26-hash(i*5+k)*14);ctx.stroke();}
+ }
+ for(let i=Math.floor(near/230)-1;i<=Math.ceil((near+W)/230);i++){   // gravestones and a crooked fence
+  const x=i*230-near+40,y=cBot;ctx.fillStyle='#1b2036';
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-34);ctx.arc(x+14,y-34,14,Math.PI,0);ctx.lineTo(x+28,y);ctx.fill();
+  ctx.fillStyle='#262c47';ctx.fillRect(x+12,y-40,4,16);ctx.fillRect(x+7,y-35,14,4);
+  ctx.strokeStyle='#171c30';ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<5;k++){const fx=x+60+k*22;ctx.moveTo(fx,y);ctx.lineTo(fx+(hash(i+k)-.5)*6,y-30-hash(i*3+k)*10);}ctx.moveTo(x+56,y-22);ctx.lineTo(x+156,y-24);ctx.stroke();
+ }
+ for(let k=0;k<3;k++){   // drifting fog
+  const y=mid+(k-1)*(cBot-cTop)*.25,x=((k*310-clock*(14+k*5)-scroll*.2)%(W+400)+W+400)%(W+400)-200;
+  const f=ctx.createRadialGradient(x,y,10,x,y,220);f.addColorStop(0,'rgba(120,135,190,.07)');f.addColorStop(1,'rgba(120,135,190,0)');ctx.fillStyle=f;ctx.fillRect(x-220,y-220,440,440);
+ }
+ ctx.lineCap='butt';ctx.restore();
+}
 function extraBG(world,scroll){
- const draw=({sky:skyBG,jungle:jungleBG,space:spaceBG,candy:candyBG})[world];
+ const draw=({sky:skyBG,jungle:jungleBG,space:spaceBG,candy:candyBG,nightmare:nightmareBG})[world];
  renderUprightBG(draw,scroll);
 }
 
@@ -2119,6 +2206,9 @@ function extraEdges(world,scroll,rail,pulse,yMin,yMax){
     for(let k=0;k<3;k++)extraLeaf(x+k*22,base+sign*8,8,18+hash(i+k)*13,top?Math.PI+.4:.4,'#5e874e');
    }else if(world==='space'){
     factoryPanel(x+4,base+sign*24-7,step-8,14,'#28384e',2,'#74829c');ctx.fillStyle='#82c6d7';ctx.fillRect(x+11,base+sign*24-2,15,3);
+   }else if(world==='nightmare'){   // brambles along the edges
+    ctx.strokeStyle='#1d2238';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,base+sign*10);ctx.quadraticCurveTo(x+step*.5,base+sign*(2+hash(i)*16),x+step,base+sign*10);ctx.stroke();
+    for(let k=0;k<3;k++){const tx=x+10+k*22,ty=base+sign*(8+hash(i*3+k)*6);artPoly([[tx,ty],[tx+4,ty-sign*9],[tx+8,ty]],'#262c47');}
    }else if(world==='candy'){
     ctx.fillStyle='#f8ded8';ctx.beginPath();ctx.ellipse(x+20,base+sign*5,28,7,0,0,Math.PI*2);ctx.fill();
     for(let k=0;k<3;k++){ctx.fillStyle=['#b1e2ce','#f7c68c','#c5a4d4'][k];ctx.fillRect(x+7+k*13,base+sign*(15+hash(i+k)*15),5,2);}
@@ -2160,6 +2250,11 @@ function extraWall(world,r,o,pending){
   const tip=o.floor?r.y:r.y+r.h;ctx.fillStyle='#253249';ctx.fillRect(r.x+7,r.y+7,Math.max(1,r.w-14),Math.max(1,r.h-14));
   for(let y=r.y+13;y<r.y+r.h-8;y+=19){ctx.fillStyle='#8c9cb6';ctx.fillRect(r.x+8,y,Math.max(1,r.w-16),7);}
   ctx.fillStyle='#e4b0d7';ctx.fillRect(r.x,tip-(o.floor?0:9),r.w,9);ctx.fillStyle='#78f0e4';ctx.fillRect(r.x+r.w*.4,r.y+r.h*.5,r.w*.2,5);
+ }else if(world==='nightmare'){   // a gnarled dead trunk with thorns
+  ctx.strokeStyle='#2c3150';ctx.lineWidth=2;ctx.beginPath();
+  for(let k=0;k<4;k++){const x=r.x+r.w*(.2+k*.2);ctx.moveTo(x,r.y);ctx.bezierCurveTo(x+6,r.y+r.h*.3,x-6,r.y+r.h*.6,x+3,r.y+r.h);}ctx.stroke();
+  for(let k=0;k<5;k++){const y=r.y+r.h*(.12+k*.19),side=k%2?r.x:r.x+r.w,d=k%2?-1:1;artPoly([[side,y-5],[side+d*9,y],[side,y+5]],'#1a1d2e');}
+  const knot=r.y+r.h*(.3+hash(o.seed)*.4);ctx.fillStyle='#090a12';ctx.beginPath();ctx.ellipse(r.x+r.w/2,knot,r.w*.16,r.w*.22,0,0,Math.PI*2);ctx.fill();
  }else{
   ctx.strokeStyle='#fff1df';ctx.lineWidth=9;ctx.beginPath();for(let x=r.x-r.h;x<r.x+r.w+r.h;x+=25){ctx.moveTo(x,r.y);ctx.lineTo(x+r.h,r.y+r.h);}ctx.stroke();
   for(const y of [r.y+5,r.y+r.h-7])factoryPanel(r.x+2,y,r.w-4,5,'#e4b486',2);
@@ -2220,6 +2315,10 @@ function extraPickup(world,x,y,rr){
   ctx.strokeStyle='#ffda6a';ctx.lineWidth=1.4;ctx.beginPath();for(let k=0;k<4;k++){const a=k*Math.PI/2;ctx.moveTo(Math.cos(a)*rr*1.22,Math.sin(a)*rr*1.22);ctx.lineTo(Math.cos(a)*rr*1.55,Math.sin(a)*rr*1.55);}ctx.stroke();
  }else if(world==='jungle'){
   const amber=ctx.createRadialGradient(-rr*.3,-rr*.3,1,0,0,rr);amber.addColorStop(0,'#ffe7a9');amber.addColorStop(.55,'#ffbf55');amber.addColorStop(1,'#b56d2e');ctx.fillStyle=amber;ctx.beginPath();ctx.ellipse(0,0,rr*.8,rr*1.1,.2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff1cb';ctx.beginPath();ctx.ellipse(-rr*.25,-rr*.35,rr*.2,rr*.34,.3,0,Math.PI*2);ctx.fill();
+ }else if(world==='nightmare'){   // a wisp: a warm flame you can steer by
+  ctx.shadowBlur=0;artHalo(0,0,rr*2.4,'rgba(255,200,110,.22)');const flick=settings.reducedMotion?0:Math.sin(t*14+x*.05)*.12;
+  const w=ctx.createRadialGradient(0,rr*.2,1,0,0,rr*1.2);w.addColorStop(0,'#fffbe6');w.addColorStop(.5,'#ffd27a');w.addColorStop(1,'rgba(255,140,60,.85)');
+  ctx.fillStyle=w;ctx.beginPath();ctx.moveTo(0,-rr*(1.5+flick));ctx.quadraticCurveTo(rr*1.05,-rr*.1,0,rr*.95);ctx.quadraticCurveTo(-rr*1.05,-rr*.1,0,-rr*(1.5+flick));ctx.fill();
  }else{
   artPoly([[-rr*.7,0],[-rr*1.35,-rr*.5],[-rr*1.35,rr*.5]],'#92e1d1');artPoly([[rr*.7,0],[rr*1.35,-rr*.5],[rr*1.35,rr*.5]],'#92e1d1');
   factoryPanel(-rr*.75,-rr*.6,rr*1.5,rr*1.2,'#c3fff0',rr*.35,'#568f93');ctx.shadowBlur=0;ctx.strokeStyle='#e7a5c1';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-rr*.25,-rr*.5);ctx.lineTo(rr*.25,rr*.5);ctx.stroke();
@@ -2235,6 +2334,11 @@ function extraPlayer(world,p){
   const shell=ctx.createLinearGradient(-9,-10,9,10);shell.addColorStop(0,'#f1d48b');shell.addColorStop(.5,'#b8a65b');shell.addColorStop(1,'#547c4c');glow('#d4f29c',8);ctx.fillStyle=shell;ctx.beginPath();ctx.ellipse(0,1,9,11,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#315b43';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(0,12);ctx.stroke();ctx.fillStyle='#214638';ctx.beginPath();ctx.ellipse(1,-9,5,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b2ffe0';ctx.fillRect(2,-11,2,2);
  }else if(world==='space'){
   ctx.fillStyle='#777da9';ctx.fillRect(-14,-4,6,11);ctx.fillRect(9,-4,5,11);glow('#c8caff',10);ctx.fillStyle='#e1e7f6';ctx.beginPath();ctx.ellipse(0,0,11,11,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#242f4f';ctx.beginPath();ctx.ellipse(3,-1,7,6,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#99fff2';ctx.beginPath();ctx.arc(5,-1,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a5b6cf';ctx.fillRect(-7,10,5,3);ctx.fillRect(3,10,5,3);
+ }else if(world==='nightmare'){   // a tiny dark ship with a headlight
+  ctx.fillStyle='#3b4163';ctx.beginPath();ctx.moveTo(-13,6);ctx.lineTo(-9,-5);ctx.lineTo(8,-6);ctx.lineTo(14,2);ctx.lineTo(6,7);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#8fa3e0';ctx.lineWidth=1.2;ctx.stroke();ctx.fillStyle='#9fd0ff';ctx.beginPath();ctx.ellipse(1,-3,4.5,2.6,0,0,Math.PI*2);ctx.fill();
+  glow('#ffe8a3',12);ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.arc(13,1.5,2.6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='#ff9a5a';ctx.fillRect(-15,0,3,3);
  }else{
   const sugar=ctx.createLinearGradient(-10,-11,10,11);sugar.addColorStop(0,'#fffaf0');sugar.addColorStop(1,'#f0c6ce');glow('#fff5ea',9);factoryPanel(-11,-11,22,24,sugar,4,'#fff5df');ctx.shadowBlur=0;ctx.fillStyle='#734157';ctx.fillRect(1,-4,3,4);ctx.fillRect(7,-4,2,4);ctx.strokeStyle='#a45d75';ctx.lineWidth=1;ctx.beginPath();ctx.arc(5,3,3,0,Math.PI);ctx.stroke();ctx.fillStyle='#c3b1dd';ctx.fillRect(-6,-7,3,1);ctx.fillStyle='#9cd5c1';ctx.fillRect(-5,4,2,2);
  }
@@ -2550,6 +2654,7 @@ function render() {
     ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
+  if (world === 'nightmare') drawDarkness();
 
   // popups
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2584,6 +2689,11 @@ function render() {
     ctx.textAlign = 'right'; ctx.fillText((daily ? 'DAILY #' + dailyN + ' \u00b7 ' : '') + 'STAGE ' + stageLabel(st), W / 2 - 58, 64);
     ctx.textAlign = 'left'; ctx.fillText(stageLabel(st + 1), W / 2 + 58, 64);
     ctx.textAlign = 'center';
+    if (world === 'nightmare') {   // the headlight's battery
+      const bx = W / 2 + 70, by = 26, low = light < 0.3, c = low ? `rgba(255,110,95,${0.6 + 0.4 * Math.sin(t * 8)})` : '#ffe08a';
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(bx, by, 34, 14); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(bx + 34, by + 4, 3, 6);
+      ctx.fillStyle = c; ctx.fillRect(bx + 2, by + 2, 30 * light, 10);
+    }
     ctx.restore();
     if (banner) {
       const e = Math.min(1, (2.4 - banner.life) * 6, banner.life * 2);
@@ -2633,7 +2743,7 @@ function render() {
     ctx.fillStyle = 'hsl(50,100%,70%)';
     ctx.fillText('grab orbs to stop the corridor closing in', W / 2, H / 2 + 34);
     if (best > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('BEST  ' + best + '  \u00b7  STAGE ' + stageLabel(bestStage || stageOf(best)), W / 2, H / 2 + 74); }
-    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#9eb8c9';ctx.fillText('One tap. Eight worlds. Keep your space.',W/2,H/2+104);
+    ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#9eb8c9';ctx.fillText(`One tap. ${['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve'][WORLDS.length] || WORLDS.length} worlds. Keep your space.`,W/2,H/2+104);
   }
 
   if (state === 'dead') {
@@ -2647,7 +2757,7 @@ function render() {
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
     ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 140);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
-    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.gob?'Watch where the gobstopper lands as it reaches you, and be on the other side.':deathHit?.gate?'In zero gravity, tap to reverse your drift and line up with the gap.':deathHit?.dart?'When a trap glows on your side, flip out of its lane.':deathHit?.sun?'Ride the side the sun weight hangs from, and flip while it swings away.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
+    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.world==='nightmare'&&light<0.5?'Keep your headlight charged: grab the glowing wisps.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.gob?'Watch where the gobstopper lands as it reaches you, and be on the other side.':deathHit?.gate?'In zero gravity, tap to reverse your drift and line up with the gap.':deathHit?.dart?'When a trap glows on your side, flip out of its lane.':deathHit?.sun?'Ride the side the sun weight hangs from, and flip while it swings away.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
     ctx.fillText(cause,W/2,H/2-112,W-38);
     ctx.font = '700 20px system-ui, sans-serif';
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
