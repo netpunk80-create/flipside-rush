@@ -411,12 +411,26 @@ function applyAudioSettings() {
 }
 // Phones: go full screen where the browser allows it (Android). Either orientation plays; turning the phone mid-run pauses.
 const coarse = matchMedia('(pointer: coarse)'), portraitPhone = matchMedia('(orientation: portrait) and (pointer: coarse)');
+// Facebook, Instagram and Messenger open links in a built-in browser that usually stays upright, so the game
+// cannot switch to landscape there. On the start screen, offer the phone's own browser instead.
+const inAppBrowser = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger/i.test(navigator.userAgent);
+let inAppDismissed = false; try { inAppDismissed = sessionStorage.getItem('flipside_inapp_ok') === '1'; } catch (e) {}
+function initInApp() {
+  const box = document.getElementById('inapp'); if (!box || !inAppBrowser) return;
+  const android = /Android/i.test(navigator.userAgent), open = document.getElementById('inapp-open');
+  if (android) {   // hand the page to the default browser
+    open.href = `intent://${location.host}${location.pathname}${location.search}${location.hash}#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+    open.hidden = false;
+  } else document.getElementById('inapp-copy').textContent = "This browser can't turn sideways, and landscape is much easier. Tap \u2022\u2022\u2022 (top right) and choose Open in external browser.";
+  document.getElementById('inapp-dismiss').onclick = () => { inAppDismissed = true; try { sessionStorage.setItem('flipside_inapp_ok', '1'); } catch (e) {} syncUI(); cv.focus({preventScroll:true}); };
+}
 function goLandscape() {
   if (!coarse.matches || document.fullscreenElement || !document.fullscreenEnabled) return;
   try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
 }
 matchMedia('(orientation: portrait)').addEventListener?.('change', () => { if (state === 'play' && !paused) setPaused(true, 'Screen turned. Resume when you are ready.'); });
 function syncUI() {
+  const ia = document.getElementById('inapp'); if (ia) ia.hidden = !(inAppBrowser && MODE === 'game' && state === 'menu' && !inAppDismissed && !openDialog);
   document.getElementById('pause-button').hidden = state !== 'play';
   const sound = document.getElementById('sound-button'); sound.textContent = muted ? 'Sound off' : 'Sound on';
   sound.setAttribute('aria-pressed',String(muted)); sound.setAttribute('aria-label',muted ? 'Unmute sound' : 'Mute sound');
@@ -577,6 +591,7 @@ function updateTutorial() {
   else if (tutorial.phase === 4 && obs[0]?.passed) finishTutorial();
 }
 function initUI() {
+  initInApp();
   document.getElementById('pause-button').onclick = () => setPaused(!paused);
   document.getElementById('resume-button').onclick = () => { if (!document.hidden) setPaused(false); };
   document.getElementById('sound-button').onclick = toggleMute;

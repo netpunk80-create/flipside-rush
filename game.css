@@ -31,6 +31,10 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 .world-card button{min-height:36px;padding:7px 14px}.world-card.locked{opacity:.55}
 .goal{padding:14px 0;border-top:1px solid #92b0c322}.goal strong{display:block;margin-bottom:5px}.goal small{display:block;line-height:1.5}.goal button{padding:7px 12px;min-height:34px;margin-top:10px}
 #lesson{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;width:min(430px,94vw);padding:16px 20px;background:#0d1729ed;border:1px solid #90edfa55;border-radius:15px;text-align:center;color:#e8faff;font:600 16px system-ui,sans-serif;box-shadow:0 12px 35px #0005}
+#inapp{position:fixed;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;width:min(420px,94vw);padding:12px 14px;background:#101a2ef2;border:1px solid #5fe3ff66;border-radius:14px;color:#e6f3fa;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px #0008}
+#inapp strong{display:block;margin-bottom:4px}#inapp small{display:block;opacity:.85}#inapp div{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#inapp a,#inapp button{min-height:38px;padding:8px 14px;border-radius:9px;border:1px solid #a8d6ed44;background:#18233a;color:#e6f3fa;font:600 14px system-ui,sans-serif;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+#inapp a.primary{background:#5fe3ff;color:#06121e;border-color:#5fe3ff}
 #daily{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;width:min(420px,94vw);padding:12px 14px;background:#0d1729f0;border:1px solid #ffd76666;border-radius:15px;text-align:center;color:#fff3cf;font:700 16px system-ui,sans-serif;box-shadow:0 12px 35px #0006;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
 #daily[hidden]{display:none}
 #daily .info{flex:1 1 100%}

@@ -32,6 +32,11 @@
   <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button><button id="worlds-open" aria-label="Practice a world you have reached">Worlds</button></div>
   <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
 </header>
+<aside id="inapp" role="note" hidden>
+  <strong>Opened inside Facebook?</strong>
+  <small id="inapp-copy">This browser can't turn sideways, and landscape is much easier. Open the game in your phone's browser for the best experience.</small>
+  <div><a id="inapp-open" class="primary" hidden>Open in browser</a><button id="inapp-dismiss">Play here anyway</button></div>
+</aside>
 <section id="pause-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="panel">
   <h1 id="pause-title">Paused</h1><p id="pause-reason">Take a breath. Your run is waiting.</p>
   <footer><button id="pause-settings">Settings</button><button id="resume-button" class="primary">Resume run</button></footer>
