@@ -244,9 +244,7 @@ const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)
 const CURRENT_PUSH = 0.65;
 const flipTimeAt = f => (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * f * TRAVEL)) / (G * f);
 const AGAINST_TFLIP = flipTimeAt(1 - CURRENT_PUSH);
-let currentZone = null;
-// Factory piston gauntlet: ceiling pistons slam at cycle beat 0, floor pistons at beat 2 (cycle of 4 beats,
-// counted on the music's beat). Each slam lasts PRESS_OUT beats, leaving ~1.45 beats to flip across.
+let currentZone = null;   // the current being planned; it grows to cover its walls
 // Candy gobstoppers: a ball rolls toward you at GOB_VX times the scroll speed, bouncing between the surfaces
 // every GOB_H beats, timed so it strikes surface o.side just as it reaches you. Be on the other side.
 const GOB_VX = 0.5, GOB_H = 1.2;
@@ -273,9 +271,12 @@ const sunR = () => Math.min(36, (cBot - cTop) * 0.09);
 const sunSwing = () => { const R = sunR(), L = cBot - cTop - R - 2, k = (PS + R + 8) / L; return k >= 1 ? 0 : Math.min(SUN_SWING, Math.acos(k)); };
 const sunAngle = (o, beat = beatPos) => sunSwing() * Math.sin(2 * Math.PI * (beat - o.pivot) / SUN_PERIOD);
 let sunAnchor = 1;
-const PRESS_CYCLE = 4, PRESS_OUT = 0.55, PRESS_LEN = 6;
+// Factory piston gauntlet: ceiling pistons slam at cycle beat 0, floor pistons at beat 3 (a 6-beat cycle counted
+// on the music's beat). A slam is fully out until PRESS_HOLD and gone by PRESS_OUT, leaving ~2.5 beats to flip
+// across. Two countdown ticks on the beats before each slam, and the housing glows for PRESS_WARN beats.
+const PRESS_CYCLE = 6, PRESS_HALF = 3, PRESS_HOLD = 0.3, PRESS_OUT = 0.45, PRESS_LEN = 9, PRESS_WARN = 1.5;
 const pressPhase = (o, beat = beatPos) => (((beat - o.pressAt) % PRESS_CYCLE) + PRESS_CYCLE) % PRESS_CYCLE;
-const pressExt = (o, beat) => { const ph = pressPhase(o, beat); return ph < 0.06 ? ph / 0.06 : ph < 0.4 ? 1 : ph < PRESS_OUT ? (PRESS_OUT - ph) / (PRESS_OUT - 0.4) : 0; };   // the current being planned; it grows to cover its walls
+const pressExt = (o, beat) => { const ph = pressPhase(o, beat); return ph < 0.06 ? ph / 0.06 : ph < PRESS_HOLD ? 1 : ph < PRESS_OUT ? (PRESS_OUT - ph) / (PRESS_OUT - PRESS_HOLD) : 0; };
 function genRandom() { genSeed = (Math.imul(genSeed,1664525) + 1013904223) >>> 0; return genSeed / 4294967296; }
 function notify(message) {
   const el = document.getElementById('notice'); el.textContent = message; el.hidden = false;
@@ -398,7 +399,7 @@ const TIPS = {
   zerog: ['Zero gravity', 'You float slowly, and a tap reverses your drift even mid-air. Steer through the gaps.'],
   dart: ['Dart trap', 'When a carved head glows on your side, a dart is coming down your lane. Flip out of the way.'],
   sunswing: ['Sun pendulum', 'The weight sweeps the far surface at the bottom of its swing. Ride the side it hangs from, and flip while it swings away.'],
-  piston: ['Pistons', 'Ceiling and floor pistons take turns slamming on the beat. Flip between slams to the quiet side.'],
+  piston: ['Pistons', 'Ceiling and floor pistons take turns slamming. Listen for tick, tick, SLAM, and flip to the quiet side between slams.'],
   rockfall: ['Cracked rock', 'Glowing cracks mean it will drop to the far side. Ride the side it hangs from. Solid rocks stay put.'],
   blink: ['Blink wall', 'It swaps sides on every beat, then locks. Watch where it settles and get to the open side.'],
   current: ['Current', 'Flips with the arrows are quick; against them, slow. Flip early against the flow.'],
@@ -575,8 +576,8 @@ function planNext() {
     // The gauntlet starts one beat after a ceiling slam, so the first slam inside is the floor's (cycle beat 2).
     // You can see the pistons pumping long before you reach them, so entry only needs a flip's worth of room.
     let zb=Math.ceil(genEnd+clr+tf+react);while(((zb%PRESS_CYCLE)+PRESS_CYCLE)%PRESS_CYCLE!==1)zb++;
-    for(const fl of [true,false]) obs.push({type:'wall',press:true,floor:fl,pressAt:fl?2:0,b:zb,wb:PRESS_LEN,frac:0.5,passed:false,seed:genRandom()*1000,phrase:patternName});
-    for(const [db,pos] of [[1.25,-1],[3.25,1],[5.25,-1]])orbs.push({b:zb+db,pos,got:false});   // one on the quiet side of each slam
+    for(const fl of [true,false]) obs.push({type:'wall',press:true,floor:fl,pressAt:fl?PRESS_HALF:0,b:zb,wb:PRESS_LEN,frac:0.5,passed:false,seed:genRandom()*1000,phrase:patternName});
+    for(const [db,pos] of [[2.25,-1],[5.25,1],[8.25,-1]])orbs.push({b:zb+db,pos,got:false});   // one on the quiet side of each slam
     genEnd=zb+PRESS_LEN;side=-1;dryWalls=0;freshSide=false;lastPlannedMid=false;generated++;return;   // the last slam (floor) leaves you on the ceiling
   }
   if(intent==='current') {
@@ -1004,6 +1005,10 @@ const sfx = {
     if (!play()) return;
     effectSweep(4200, 900, now(), 0.12, 0.06, 'highpass'); effectTone('triangle', 900, 300, now(), 0.08, 0.05);
   },
+  pistonTick(k) {   // countdown: 2 beats, then 1 beat before a slam
+    if (!play()) return;
+    effectTone('square', k === 1 ? 990 : 740, k === 1 ? 990 : 740, now(), 0.05, 0.045, 2400);
+  },
   pistonSlam() {
     if (!play()) return;
     effectTone('square', 95, 55, now(), 0.12, 0.08, 700); effectSweep(3200, 900, now(), 0.06, 0.05, 'highpass');
@@ -1289,6 +1294,7 @@ function update(dt) {
     for (const o of obs) if (o.press) {
       const ph = pressPhase(o), x = sx(o.b), seen = x < W && x + o.wb * PPB > 0;
       if (o.lastPh !== undefined && ph < o.lastPh && seen) { sfx.pistonSlam(); shake = Math.max(shake, 3); }
+      for (const k of [2, 1]) if (o.lastPh !== undefined && o.lastPh < PRESS_CYCLE - k && ph >= PRESS_CYCLE - k && seen) sfx.pistonTick(k);
       o.lastPh = ph;
     }
     for (const o of obs) if (o.rock && !o.landed) {
@@ -1935,10 +1941,14 @@ function factoryWall(r,o,pending) {
 }
 function pistonRow(r,o) {
   // striped housing along the surface, glowing as the next slam nears, and a row of piston heads when out
-  const x0=sx(o.b),w=o.wb*PPB,hy=o.floor?cBot:cTop-12,toSlam=PRESS_CYCLE-pressPhase(o),warn=toSlam<0.75?1-toSlam/0.75:0;
+  const x0=sx(o.b),w=o.wb*PPB,hy=o.floor?cBot:cTop-12,toSlam=PRESS_CYCLE-pressPhase(o),warn=toSlam<PRESS_WARN?1-toSlam/PRESS_WARN:0;
   ctx.save();ctx.beginPath();ctx.rect(x0,hy,w,12);ctx.clip();ctx.fillStyle='#1d2b2d';ctx.fillRect(x0,hy,w,12);
   for(let x=x0-12;x<x0+w;x+=16)artPoly([[x,hy+12],[x+8,hy+12],[x+16,hy],[x+8,hy]],`rgba(${230+25*warn},${170-90*warn},70,${0.55+0.45*warn})`);ctx.restore();
-  if(warn>0){glow('#ff7a3c',8+16*warn);ctx.fillStyle=`rgba(255,120,60,${0.35*warn})`;ctx.fillRect(x0,o.floor?cBot-4:cTop,w,4);ctx.shadowBlur=0;}
+  if(warn>0){glow('#ff7a3c',8+16*warn);ctx.fillStyle=`rgba(255,120,60,${0.35*warn})`;ctx.fillRect(x0,o.floor?cBot-4:cTop,w,4);ctx.shadowBlur=0;
+    // red arrows pointing into the corridor, flashing on each countdown beat
+    const flash=toSlam<=2?0.5+0.5*Math.cos(Math.PI*2*(toSlam%1)):0.3,d=o.floor?-1:1,ay=o.floor?cBot-10:cTop+10;
+    ctx.strokeStyle=`rgba(255,70,50,${(0.35+0.65*flash)*warn})`;ctx.lineWidth=3;ctx.beginPath();
+    for(let x=x0+30;x<x0+w-10;x+=90){ctx.moveTo(x-9,ay);ctx.lineTo(x,ay+d*9);ctx.lineTo(x+9,ay);}ctx.stroke();}
   if(r.h<1)return;
   const n=Math.max(1,Math.round(w/46)),sw=w/n;
   for(let k=0;k<n;k++)factoryWall({x:x0+k*sw,w:sw,y:r.y,h:r.h},o,false);
