@@ -48,7 +48,7 @@ const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
 const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
-const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'pistons slam on the beat · flip between slams',5:'sun pendulums sweep the far surface · ride the side they hang from',6:'glowing idols fire darts down your lane · flip away',7:'zero-g zones · tap mid-air to steer through the gaps',8:'gobstoppers bounce toward you · be opposite the pink ring'};
+const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'pistons slam on the beat · flip between slams',5:'sun pendulums sweep the far surface · ride the side they hang from',6:'glowing idols fire darts down your lane · flip away',7:'zero-g zones · hold a side to drift · let go to float',8:'gobstoppers bounce toward you · be opposite the pink ring'};
 // warp timeline (seconds): card 0-1.4, warp 1.4-2.4, whiteout peak 2.4 (world swaps), title 2.4-4.2
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
@@ -253,11 +253,12 @@ const gobPos = (o, beat) => {   // world beat x and screen y of the ball at a gi
   const I = cBot - cTop, R = gobR(), ph = (((o.meet - beat) / GOB_H) % 2 + 2) % 2, f = ph < 1 ? ph : 2 - ph;
   return { xb: o.meet + GOB_VX * (o.meet - beat), y: o.side === 1 ? cBot - R - f * (I - 2 * R) : cTop + R + f * (I - 2 * R) };
 };
-// Space zero-gravity zones: inside, gravity is off, you drift at ZERO_DRIFT px/s, and a tap reverses your drift
-// even mid-air. Debris gates inside leave one gap (high, middle or low) to steer through.
+// Space zero-gravity zones: inside, gravity is off. Hold the half of the screen toward the ceiling or floor
+// (or Up/W, Down/S) to drift that way at ZERO_DRIFT px/s; let go to float in place. Debris gates inside leave
+// one gap (high, middle or low) to steer through.
 const ZERO_DRIFT = 200, GATE_SPOTS = [0.2, 0.5, 0.8];
-const gateGap = () => { const I = cBot - cTop; return Math.min(I - 8, Math.max(PS + 26, Math.min(4 * PS, I * 0.5))); };
-let zeroZones = [];
+const gateGap = () => { const I = cBot - cTop; return Math.min(I - 8, Math.max(PS + 26, Math.min(5 * PS, I * 0.55))); };
+let zeroZones = [], steer = 0;   // steer: -1 toward the ceiling, 1 toward the floor, 0 not held
 const zeroAt = beat => zeroZones.find(z => beat >= z.b && beat <= z.e);
 // Jungle dart traps: carved heads sit in both surfaces. When the trap is DART_LEAD seconds away, the head on
 // your side locks on and glows; DART_WARN seconds later it fires a dart down that lane, flying at
@@ -396,7 +397,7 @@ const TIPS = {
   switch: ['Switching wall', 'Dashed walls jump to the other side. Watch the ghost outline.'],
   mid: ['Floating block', 'Floating blocks only hit you mid-flip. Stay on a surface to pass.'],
   bounce: ['Gobstopper', 'It bounces toward you. The pink ring marks where it lands as it reaches you: be on the other side.'],
-  zerog: ['Zero gravity', 'You float slowly, and a tap reverses your drift even mid-air. Steer through the gaps.'],
+  zerog: ['Zero gravity', 'Hold the half of the screen toward where you want to go (or Up/Down) to drift; let go to float in place. Line up with each gap.'],
   dart: ['Dart trap', 'When a carved head glows on your side, a dart is coming down your lane. Flip out of the way.'],
   sunswing: ['Sun pendulum', 'The weight sweeps the far surface at the bottom of its swing. Ride the side it hangs from, and flip while it swings away.'],
   piston: ['Pistons', 'Ceiling and floor pistons take turns slamming. Listen for tick, tick, SLAM, and flip to the quiet side between slams.'],
@@ -1095,7 +1096,7 @@ function flip() {
   }
   const p = player;
   p.flipFrom = p.g; p.flipT = t;   // which surface this flip left (1 floor, -1 ceiling)
-  p.g *= -1; p.vy = (zeroAt(beatPos) ? ZERO_DRIFT : FLIP_V) * p.g; p.grounded = false; buffer = 0;
+  p.g *= -1; p.vy = FLIP_V * p.g; p.grounded = false; buffer = 0;
   p.rotT += Math.PI;
   sfx.flip(p.g === -1);
   burst(PX + PS / 2, p.g === -1 ? cBot : cTop, 10, hueNow(), 180, 0.35, 3);
@@ -1183,17 +1184,27 @@ function press(x, y) {
   else if (state === 'play') buffer = 0.2;
   else if (state === 'dead') {if(deadT>=0.22)start();else retryQueued=true;}
 }
-cv.addEventListener('pointerdown', e => { e.preventDefault(); press(e.clientX, e.clientY); });
+// In zero-g, the half of the screen you hold picks the direction (the corridor runs sideways when upright).
+const steerFrom = (x, y) => vertical ? (x < innerWidth / 2 ? -1 : 1) : (y < innerHeight / 2 ? -1 : 1);
+let steerPointer = null;
+cv.addEventListener('pointerdown', e => { e.preventDefault(); steer = steerFrom(e.clientX, e.clientY); steerPointer = e.pointerId; press(e.clientX, e.clientY); });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (e.pointerId === steerPointer) { steer = 0; steerPointer = null; } });
+addEventListener('blur', () => { steer = 0; });
 // Swallow every touch so the host app never reads a drag or swipe as "close" or "back".
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart'])
   cv.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'Enter'].includes(e.code)) steer = 0; });
 addEventListener('keydown', e => {
   if (e.repeat) return;
   if(e.code==='Escape') {e.preventDefault();if(openDialog)closeDialog();else setPaused(!paused);return;}
   if(e.code==='KeyP'){e.preventDefault();if(!openDialog)setPaused(!paused);return;}
   if(e.code!=='KeyM'&&e.target.closest?.('input, button, a, select'))return;
-  if (['Space', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'Enter'].includes(e.code)) { e.preventDefault(); press(-1, -1); }
+  if (['Space', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'Enter'].includes(e.code)) {
+    e.preventDefault();
+    steer = e.code === 'ArrowUp' || e.code === 'KeyW' ? -1 : e.code === 'ArrowDown' || e.code === 'KeyS' ? 1 : -player.g;
+    press(-1, -1);
+  }
   else if (e.code === 'KeyM') toggleMute();
 });
 
@@ -1256,14 +1267,18 @@ function update(dt) {
     const p = player;
     buffer -= dt;
     const zone = zeroAt(beatPos);
-    if (buffer > 0 && (p.grounded || zone)) flip();
+    if (zone) {   // steering replaces flipping: lift off toward the held side, float when nothing is held
+      buffer = 0;
+      if (steer && p.grounded && steer !== p.g) { p.grounded = false; p.flipFrom = p.g; p.flipT = t; sfx.flip(steer === -1); }
+      if (steer) p.g = steer;
+    } else if (buffer > 0 && p.grounded) flip();
     if (zone && !p.inZero && play()) effectSweep(300, 1800, now(), 0.5, 0.08, 'bandpass');
     if (!zone && p.inZero && play()) effectSweep(1800, 300, now(), 0.4, 0.06, 'bandpass');
     p.inZero = !!zone;
     if (p.grounded) p.y = p.g === 1 ? cBot - PS : cTop;
     else {
       const current=currents.find(c=>beatPos>=c.b&&beatPos<=c.b+c.wb);
-      if (zone) p.vy = ZERO_DRIFT * p.g;   // no gravity: a steady drift
+      if (zone) p.vy += (steer * ZERO_DRIFT - p.vy) * Math.min(1, dt * 10);   // no gravity: drift while held, ease to a float
       else p.vy += G * (p.g+(current?current.dir*CURRENT_PUSH:0)) * dt;
       if (current) {   // feedback: a whoosh on entering, and bubbles streaming with the flow
         if (!p.inCurrent && play()) effectSweep(current.dir > 0 ? 1400 : 380, current.dir > 0 ? 380 : 1400, now(), 0.45, 0.12, 'bandpass');
@@ -1271,6 +1286,7 @@ function update(dt) {
       }
       p.inCurrent = !!current;
       p.y += p.vy * dt;
+      if (zone) p.y = Math.max(cTop, Math.min(cBot - PS, p.y));   // a float stays inside the closing corridor
       if (p.g === 1 && p.y >= cBot - PS) land(cBot - PS, cBot);
       else if (p.g === -1 && p.y <= cTop) land(cTop, cTop);
     }
@@ -2621,7 +2637,7 @@ function render() {
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
     ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 140);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
-    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.gob?'Watch where the gobstopper lands as it reaches you, and be on the other side.':deathHit?.gate?'In zero gravity, tap to reverse your drift and line up with the gap.':deathHit?.dart?'When a trap glows on your side, flip out of its lane.':deathHit?.sun?'Ride the side the sun weight hangs from, and flip while it swings away.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
+    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.gob?'Watch where the gobstopper lands as it reaches you, and be on the other side.':deathHit?.gate?'In zero gravity, hold toward the gap, then let go to float through it.':deathHit?.dart?'When a trap glows on your side, flip out of its lane.':deathHit?.sun?'Ride the side the sun weight hangs from, and flip while it swings away.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
     ctx.fillText(cause,W/2,H/2-112,W-38);
     ctx.font = '700 20px system-ui, sans-serif';
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
