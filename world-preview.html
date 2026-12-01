@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#05060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Flipside Rush · World Preview</title>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="game.css">
 <style>
   /* Preview pages only: the world picker bar. */
@@ -61,7 +64,7 @@
 </div></section>
 <div id="notice" role="status" hidden></div>
 <nav id="world-picker" aria-label="Start a run in any world">
-  <span>World preview · tap a world to start or restart</span>
+  <span>World preview · tap a world to start or restart · link one with #sea, #space…</span>
   <button data-world="1" aria-pressed="false">1 · Neon</button>
   <button data-world="2" aria-pressed="true">2 · Cave</button>
   <button data-world="3" aria-pressed="false">3 · Sea</button>
@@ -75,10 +78,12 @@
 </nav>
 <script src="game.js"></script>
 <script>
-// Preview controls: jump to any world, and a Sound toggle that starts off.
+// Preview controls: jump to any world (or open one from the link, e.g. world-preview.html#sea), and a Sound toggle that starts off.
 (() => {
   const F = window.Flipside, picker = document.getElementById('world-picker'), soundBtn = document.getElementById('preview-sound');
-  const go = st => { F.previewWorld(st); for (const b of picker.querySelectorAll('[data-world]')) b.setAttribute('aria-pressed', String(+b.dataset.world === st)); };
+  const NAMES = ['neon', 'cave', 'sea', 'factory', 'sky', 'jungle', 'space', 'candy'];
+  const fromHash = () => NAMES.indexOf(location.hash.slice(1).toLowerCase()) + 1;   // 0 when the link names no world
+  const go = st => { F.previewWorld(st); if (location.hash.slice(1) !== NAMES[st - 1]) history.replaceState(null, '', '#' + NAMES[st - 1]); for (const b of picker.querySelectorAll('[data-world]')) b.setAttribute('aria-pressed', String(+b.dataset.world === st)); };
   const label = () => { soundBtn.textContent = F.isMuted() ? 'Sound off' : 'Sound on'; soundBtn.setAttribute('aria-pressed', String(!F.isMuted())); };
   for (const b of picker.querySelectorAll('[data-world]')) {
     b.addEventListener('click', () => { F.audio(); go(+b.dataset.world); });
@@ -90,7 +95,8 @@
   addEventListener('keydown', e => { if (e.code === 'KeyM') label(); });
   document.getElementById('c').addEventListener('pointerdown', label);
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) picker.addEventListener(ev, e => e.stopPropagation());
-  F.setMuted(true); go(2); label();
+  addEventListener('hashchange', () => { const st = fromHash(); if (st) go(st); });
+  F.setMuted(true); go(fromHash() || 2); label();
 })();
 </script>
 </body>

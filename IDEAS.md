@@ -27,14 +27,16 @@ Ideas discussed during development but not built yet, roughly in order of intere
 
 - **More worlds.** Remaining ideas from the theme brainstorm: Inside a Computer (data packet, chips, glitches), Bloodstream (nanobot, blood cells, medicine capsules).
 - **Theme picker.** Choose a world for the whole run, unlocked by reaching it.
-- **One preview page.** Replace the ten near-identical `*-preview.html` pages with `world-preview.html` opening a world from its link, e.g. `world-preview.html#sky` (a plain `#name` works on GitHub Pages and on the Claude link).
 
 ## Done
 
 - **Daily leaderboard** on Cloudflare with basic checks (see `server/README.md`).
-- **Four more worlds:** Sky Ruins, Jungle Ruins, Space Station, and Candy Factory are now stages 5–8, each with themed graphics, characters, pickups, songs, and effects. See `EIGHT-WORLDS.md`.
-- **Upright scenery** in vertical play, and **branching coral** in the Deep Sea (see `ART-POLISH.md`).
-- **Near misses** (built as a flat +3 per near miss rather than a stacking multiplier; see RUSH-UPDATE.md).
+- **Four more worlds:** Sky Ruins, Jungle Ruins, Space Station, and Candy Factory are now stages 5–8, each with themed graphics, characters, pickups, songs, and effects. See `docs/EIGHT-WORLDS.md`.
+- **Upright scenery** in vertical play, and **branching coral** in the Deep Sea (see `docs/ART-POLISH.md`).
+- **Near misses** (built as a flat +3 per near miss rather than a stacking multiplier; see `docs/RUSH-UPDATE.md`).
+- **A hazard for every world:** blink walls, cracked rocks, strong currents, piston gauntlets, sun pendulums, dart traps, zero-g zones and gobstoppers.
+- **One preview page:** `world-preview.html#sea` (or any world name) replaces the per-world preview pages.
+- **Icon and link preview:** `img/icon.svg`, PNG icon sizes, and a share image for link previews.
 
 ## Before a public release
 
