@@ -259,6 +259,10 @@ const ZERO_DRIFT = 200, GATE_SPOTS = [0.2, 0.5, 0.8];
 const gateGap = () => { const I = cBot - cTop; return Math.min(I - 8, Math.max(PS + 26, Math.min(5 * PS, I * 0.55))); };
 let zeroZones = [];
 const zeroAt = beat => zeroZones.find(z => beat >= z.b && beat <= z.e);
+// Sticky gaps: lined up with the next gate's gap, your drift slows to ZERO_STICKY of normal so you can stay in it.
+const ZERO_STICKY = 0.4;
+const nextGate = () => { let g = null; for (const o of obs) if (o.gate && o.floor && o.b + o.wb > beatPos - PS / 2 / PPB && (!g || o.b < g.b)) g = o; return g; };
+const linedUp = (g, py) => g && Math.abs(py + PS / 2 - (cTop + g.gc * (cBot - cTop))) <= gateGap() / 2 - PS / 2;
 // Jungle dart traps: carved heads sit in both surfaces. When the trap is DART_LEAD seconds away, the head on
 // your side locks on and glows; DART_WARN seconds later it fires a dart down that lane, flying at
 // DART_SPEED times the scroll speed. From lock to impact is about 0.8 s: flip out of the lane.
@@ -1263,8 +1267,10 @@ function update(dt) {
     if (p.grounded) p.y = p.g === 1 ? cBot - PS : cTop;
     else {
       const current=currents.find(c=>beatPos>=c.b&&beatPos<=c.b+c.wb);
-      if (zone) p.vy = ZERO_DRIFT * p.g;   // no gravity: a steady drift
-      else p.vy += G * (p.g+(current?current.dir*CURRENT_PUSH:0)) * dt;
+      if (zone) {   // no gravity: a steady drift, slowed while lined up with the next gap
+        const g = nextGate(); p.sticky = linedUp(g, p.y) ? g : null;
+        p.vy += ((p.sticky ? ZERO_STICKY : 1) * ZERO_DRIFT * p.g - p.vy) * Math.min(1, dt * 12);
+      } else { p.sticky = null; p.vy += G * (p.g+(current?current.dir*CURRENT_PUSH:0)) * dt; }
       if (current) {   // feedback: a whoosh on entering, and bubbles streaming with the flow
         if (!p.inCurrent && play()) effectSweep(current.dir > 0 ? 1400 : 380, current.dir > 0 ? 380 : 1400, now(), 0.45, 0.12, 'bandpass');
         if (!settings.reducedMotion) parts.push({ x: PX + Math.random() * PS, y: p.y + Math.random() * PS, vx: -50, vy: current.dir * 280, life: 0.35, max: 0.35, size: 2 + Math.random() * 2, col: 'rgba(160,240,255,A)' });
@@ -2279,6 +2285,13 @@ function drawZeroZones() {
     const I = cBot - cTop;
     for (let k = 0; k < 14; k++) { const sx2 = x + ((hash(z.b + k) * w + t * 12 * (k % 2 ? 1 : -1)) % w + w) % w, sy = cTop + ((hash(z.b + k + 50) * I + t * 9 * (k % 3 - 1)) % I + I) % I;
       ctx.fillStyle = 'rgba(220,210,255,0.5)'; ctx.fillRect(sx2, sy, 2, 2); }
+    const sg = player.sticky;
+    if (sg && !player.grounded && sg.b >= z.b && sg.b <= z.e) {   // the gap you are lined up with lights up
+      const gx = sx(sg.b), gw = sg.wb * PPB, gy = cTop + sg.gc * (cBot - cTop), gh = gateGap();
+      ctx.fillStyle = 'rgba(140,255,200,0.16)'; ctx.fillRect(gx - 40, gy - gh / 2, gw + 80, gh);
+      glow('#8cffc8', 12); ctx.strokeStyle = 'rgba(140,255,200,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(gx - 40, gy - gh / 2); ctx.lineTo(gx + gw + 40, gy - gh / 2); ctx.moveTo(gx - 40, gy + gh / 2); ctx.lineTo(gx + gw + 40, gy + gh / 2); ctx.stroke(); ctx.shadowBlur = 0;
+    }
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'rgba(220,210,255,0.85)'; ctx.font = '700 12px system-ui,sans-serif'; ctx.fillText('ZERO-G', x + 10, cTop + 20); ctx.restore();
   }
 }
