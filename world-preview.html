@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#05060f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Flipside Rush · World Preview</title>
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" href="img/icon.svg?v=brand2" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png?v=brand2" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=brand2">
 <link rel="stylesheet" href="game.css">
 <style>
   /* Preview pages only: the world picker bar. */
@@ -33,7 +33,7 @@
 <body data-mode="world">
 <canvas id="c" tabindex="0" aria-label="Flipside Rush. Tap or press Space to flip gravity. P pauses the game."></canvas>
 <header class="toolbar">
-  <div class="brand-group"><span class="brand">FLIPSIDE RUSH</span><button id="goals-open" aria-label="Goals and trails">Goals</button></div>
+  <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button></div>
   <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
 </header>
 <section id="pause-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="panel">
@@ -48,6 +48,7 @@
   <label class="row" for="motion-setting">Reduce motion and flashes<input id="motion-setting" type="checkbox"></label>
   <label class="row" for="tips-setting">First-time tips<input id="tips-setting" type="checkbox"></label>
   <small>Removes screen shake and warp flashes, and quiets background motion.</small>
+  <p class="orientation-note"><strong>On phones, play either way.</strong> Landscape is easier. Portrait is much harder.</p>
   <div class="row"><button id="tutorial-replay">Replay tutorial</button><small>Starts a practice lesson.</small></div>
   <footer><button id="settings-close" class="primary">Done</button></footer>
 </div></section>

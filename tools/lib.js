@@ -57,6 +57,14 @@ async function installBot(page, { chase = 1 } = {}) {
     setInterval(() => {
       const s = window.__fs(); if (s.state !== 'play' || s.paused) return;
       const pl = s.player, x0 = s.PX, x1 = s.PX + s.PS, onFloor = pl.g === 1;
+      // One-shot Volcano geysers: predict the hot footprint, including a charging vent.
+      // Do not flip through the preceding jet while it still overlaps the player.
+      const vents=s.obs.filter(r=>r.geyser);
+      const vent=vents.filter(r=>r.x+r.w>x0-4).sort((a,b)=>a.x-b.x)[0];
+      if(pl.grounded&&vent&&vent.geyser.floor===onFloor&&vent.x-x1<s.speed*.65){
+        const busy=s.obs.some(r=>!r.off&&r.x<x1+4&&r.x+r.w>x0-4);
+        if(!busy){tap();return;}
+      }
       // Space zero-g (the game's ZERO_DRIFT): inside a zone, steer toward the next gate's gap by reversing the
       // drift; just before a zone, start from the surface nearer the first gap.
       const gates = s.obs.filter(r => r.gate); s.obs = s.obs.filter(r => !r.gate);

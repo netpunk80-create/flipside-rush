@@ -1,8 +1,9 @@
 /* Flipside Rush: shared styles for the game and preview pages. */
+:root{--rush-cyan:#63e4ee;--rush-pink:#f04aa6;--rush-ink:#0b1427;color-scheme:dark}
 html,body{margin:0;height:100%;background:#05060f;overflow:hidden;touch-action:manipulation;
   overscroll-behavior:none;user-select:none;-webkit-user-select:none;
   -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-body{position:fixed;inset:0}
+body{position:fixed;inset:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 canvas{display:block;touch-action:none}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -10,19 +11,20 @@ button,input{font:inherit}
 button{cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #96efff;outline-offset:4px}
 .toolbar{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#eafaff;font:600 12px system-ui,sans-serif;z-index:4;pointer-events:none}
-.brand{font-size:11px;letter-spacing:1.5px;color:#b0d5e3;text-shadow:0 1px 6px #000}
+.brand{display:block;width:110px;height:24px;object-fit:contain;filter:drop-shadow(0 2px 3px #0008)}
 .tools,.brand-group{display:flex;align-items:center;gap:6px;pointer-events:auto}
 .tools button,.brand-group button{border:1px solid #a8d6ed33;background:#101726dd;color:#d4e9f1;border-radius:9px;min-height:36px;padding:7px 10px}
-.veil{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:18px;background:#030713aa;backdrop-filter:blur(8px);color:#eafaff;font:15px system-ui,sans-serif}
+.veil{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:18px;background:#030713aa;backdrop-filter:blur(8px);color:#eafaff;font:16px system-ui,sans-serif}
 .panel{position:relative;width:min(440px,100%);max-height:86dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:linear-gradient(145deg,#19243b,#0c1324);border:1px solid #95d9e840;border-radius:20px;padding:25px;box-shadow:0 24px 80px #0009}
-.panel h1{font-size:28px;letter-spacing:-.6px;margin:0 0 8px}.panel p{color:#abc0d0;line-height:1.5;margin:8px 0 20px}
+.panel h1{font-size:26px;font-weight:850;letter-spacing:.7px;text-transform:uppercase;padding-right:25px;margin:0 0 12px}.panel h1::before{content:"";display:block;width:26px;height:3px;margin-bottom:12px;background:var(--rush-cyan);box-shadow:11px 0 0 -1px var(--rush-pink);transform:skewX(-15deg)}.panel p{color:#bccfdb;line-height:1.55;margin:8px 0 20px}
 .panel button{border:1px solid #93c6d640;border-radius:10px;background:#22334c;color:#eafaff;padding:11px 14px;min-height:42px}
-.panel .primary{background:#9ae8f0;color:#071b2a;font-weight:750;border:0}
+.panel .primary{background:linear-gradient(135deg,#bcf7ee,#78dce9);color:#092238;font-weight:750;border:0;box-shadow:inset 0 1px 0 #ffffff80}
 .panel .close-panel{position:absolute;top:13px;right:13px;min-height:32px;width:32px;padding:4px;font-size:20px;line-height:1;background:transparent;border:0;color:#b7cfde}
 .panel .row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:20px 0}
 .panel input[type=range]{width:100%;accent-color:#96edf6;touch-action:pan-y}
 .panel .volume{display:block;margin:22px 0;color:#e0eef7}.volume span{display:flex;justify-content:space-between;margin-bottom:10px}
-.panel small{color:#8fa8be;font-size:12px}.panel footer{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+.panel small{color:#a5bccb;font-size:13px;line-height:1.45}.panel footer{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+.panel .orientation-note{font-size:14px;border-left:2px solid var(--rush-cyan);padding:10px 12px;background:#62d6e908;border-radius:0 8px 8px 0;margin-top:20px}.orientation-note strong{display:block;color:#d9f3f6;margin-bottom:3px}
 .goal{padding:14px 0;border-top:1px solid #92b0c322}.goal strong{display:block;margin-bottom:5px}.goal small{display:block;line-height:1.5}.goal button{padding:7px 12px;min-height:34px;margin-top:10px}
 #lesson{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;width:min(430px,94vw);padding:16px 20px;background:#0d1729ed;border:1px solid #90edfa55;border-radius:15px;text-align:center;color:#e8faff;font:600 16px system-ui,sans-serif;box-shadow:0 12px 35px #0005}
 #daily{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;width:min(420px,94vw);padding:12px 14px;background:#0d1729f0;border:1px solid #ffd76666;border-radius:15px;text-align:center;color:#fff3cf;font:700 16px system-ui,sans-serif;box-shadow:0 12px 35px #0006;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
@@ -45,7 +47,8 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 #lesson small{display:block;color:#a3bacb;font:13px system-ui,sans-serif;line-height:1.4;margin-top:6px}
 #lesson button{margin-top:12px;background:transparent;border:0;color:#adc8d6;text-decoration:underline;padding:5px 10px}
 #notice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:5;max-width:90vw;border:1px solid #aff4d655;border-radius:12px;background:#122a28ed;color:#d3ffec;padding:12px 18px;text-align:center;font:600 13px system-ui,sans-serif;pointer-events:none}
-@media(max-width:450px){.brand{font-size:9px;letter-spacing:.7px}.tools button,.brand-group button{padding:6px 8px;font-size:11px}.toolbar{left:9px;right:9px;gap:4px}.tools,.brand-group{gap:4px}.panel{padding:21px}}
+@media(max-width:450px){.brand{width:88px;height:21px}.tools button,.brand-group button{padding:6px 8px;font-size:11px}.toolbar{left:9px;right:9px;gap:4px}.tools,.brand-group{gap:4px}.panel{padding:21px}}
+@media(max-width:350px){.brand{width:74px}.tools button,.brand-group button{padding-inline:6px;font-size:10px}}
 #board-list{list-style:none;margin:14px 0 4px;padding:0;display:grid;gap:4px}
 #board-list li{display:grid;grid-template-columns:3em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 10px;border-radius:9px;background:#ffffff08;font:600 14px system-ui,sans-serif}
 #board-list li.me{background:#ffd23f22;outline:1px solid #ffd23f88}

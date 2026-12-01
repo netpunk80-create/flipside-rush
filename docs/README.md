@@ -11,3 +11,7 @@ Notes written during development, kept as a record. Some mention per-world previ
 | `EIGHT-WORLDS.md` | Sky Ruins, Jungle Ruins, Space Station, Candy Factory |
 | `ART-POLISH.md` | Upright portrait scenery and Deep Sea coral |
 | `SKY-VISIBILITY.md` | Softer Sky Ruins palette and clearer sunstones |
+| `NEW-LEVELS-POLISH.md` | Volcano and Nightmare artwork/audio; Candy, Jungle, and Space readability |
+| `GEYSERS-BADGES-GHOST.md` | Volcano eruption gauntlets, illustrated world tiles, and Nightmare's atmospheric ghost |
+| `BRAND-REFRESH.md` | Refined icon, three-world link preview, vector title lettering, readable text, and phone orientation guidance |
+| `JUNGLE-LAUNCHER.md` | Concealed blowpipe idols, clearer targeting and dart artwork, and a firing puff |
