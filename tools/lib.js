@@ -56,23 +56,80 @@ async function installBot(page, { chase = 1 } = {}) {
     }, 50);
     setInterval(() => {
       const s = window.__fs(); if (s.state !== 'play' || s.paused) return;
-      const pl = s.player; if (!pl.grounded) return;
-      const x0 = s.PX, x1 = s.PX + s.PS, onFloor = pl.g === 1;
+      const pl = s.player, x0 = s.PX, x1 = s.PX + s.PS, onFloor = pl.g === 1;
+      // Space zero-g (the game's ZERO_DRIFT): inside a zone, steer toward the next gate's gap by reversing the
+      // drift; just before a zone, start from the surface nearer the first gap.
+      const gates = s.obs.filter(r => r.gate); s.obs = s.obs.filter(r => !r.gate);
+      const zone = (s.zero || []).find(z => z.x - 1.2 * s.speed < x1 && z.x + z.w > x0);
+      if (zone) {
+        const I = s.cBot - s.cTop, yc = pl.y + s.PS / 2, inside = zone.x <= x0 + s.PS / 2;
+        const next = gates.filter(r => r.x + r.w > x0 - 2).sort((a, b) => a.x - b.x)[0];
+        if (inside) {
+          if (next) { const target = s.cTop + next.gate.gc * I, want = target > yc ? 1 : -1; if (Math.abs(target - yc) > 8 && pl.g !== want) tap(); }
+          return;
+        }
+        // before the zone: start from the surface nearer the first gap, but only when nothing else is in the way
+        const busy = s.obs.some(r => !r.off && r.x < x1 + 0.4 * s.speed && r.x + r.w > x0 - 4);
+        if (next && pl.grounded && !busy) { const target = s.cTop + next.gate.gc * I, want = target > yc ? 1 : -1;
+          if (pl.g !== want && Math.abs(target - yc) > I / 2) { tap(); return; } }
+      }
+      if (!pl.grounded) return;
+      // Factory pistons (the game's PRESS_* values): flip off your surface before its pistons slam over you,
+      // but only when the far side stays quiet for the whole flip.
+      const presses = s.obs.filter(r => r.press); s.obs = s.obs.filter(r => !r.press);
+      if (presses.length) {
+        const bp = s.bpm / 60, Dp = s.cBot - s.cTop - s.PS, tfp = (-V + Math.sqrt(V * V + 2 * G * Dp)) / G;
+        const out = (pr, tau) => { const ph = (((s.beat + tau * bp - pr.press.at) % 4) + 4) % 4; return ph < 0.6 || ph > 3.96; };
+        const over = (pr, tau) => pr.pzx - s.speed * tau < x1 + 6 && pr.pzx + pr.pzw - s.speed * tau > x0 - 6;
+        const hits = (floor, a, b) => presses.some(pr => pr.press.floor === floor && [...Array(21)].some((_, i) => { const tau = a + (b - a) * i / 20; return over(pr, tau) && out(pr, tau); }));
+        if (hits(onFloor, 0, tfp * 0.6 + 0.12) && !hits(!onFloor, tfp * 0.4, tfp + 0.05) && !hits(onFloor, 0, 0.04)) { tap(); return; }
+        if (presses.some(pr => over(pr, 0))) return;   // inside the gauntlet the pistons decide when to flip
+      }
+      // Jungle darts: a locked trap fires down your lane, so leave it; never flip into a lane a dart is headed down.
+      const darts = s.obs.filter(r => r.dart); s.obs = s.obs.filter(r => !r.dart);
+      const myLane = onFloor ? 1 : -1, live = d => d.dart.aim && (!d.dart.fired || d.x + d.w > x0 - 4);
+      if (darts.some(d => live(d) && d.dart.aim === myLane)) { tap(); return; }
+      const dartBlocked = darts.some(d => live(d) && d.dart.aim === -myLane);
+      // Candy gobstoppers: the ring marks the surface a ball strikes as it reaches you. Get to the other one in good
+      // time, and never flip onto the struck side while a strike is close.
+      const gobs = s.obs.filter(r => r.gob); s.obs = s.obs.filter(r => !r.gob);
+      const nextGob = gobs.filter(r => r.gob.meet > s.beat - 0.05).sort((a, b) => a.gob.meet - b.gob.meet)[0];
+      const gobToward = nextGob && nextGob.gob.meet - s.beat < 2.5 ? nextGob.gob.side : 0;   // surface to stay off
+      if (pl.grounded && gobToward === myLane && !s.obs.some(r => !r.off && r.x < x1 + 0.45 * s.speed && r.x + r.w > x0 - 4)
+          && !gobs.some(r => r.x < x1 + 0.5 * s.speed && r.x + r.w > x0 - 10)) { tap(); return; }
+      // Sky sun pendulums (the game's SUN_* values): ride the side the next weight hangs from, and only flip
+      // when the weight's swing stays clear of the whole flip and a moment after landing.
+      const suns = s.obs.filter(r => r.sun); s.obs = s.obs.filter(r => !r.sun);
+      let flipOK = () => !dartBlocked && gobToward !== -myLane && !gobs.some(r => r.x < x1 + 0.5 * s.speed && r.x + r.w > x0 - 10);
+      if (suns.length) {
+        const bp = s.bpm / 60, ppb = s.speed / bp, I = s.cBot - s.cTop, R = Math.min(36, I * 0.09), L = I - R - 2, SW = (k => k >= 1 ? 0 : Math.min(70 * Math.PI / 180, Math.acos(k)))((s.PS + R + 8) / (I - R - 2)), Dd = I - s.PS;
+        const pivotX = sn => s.PX + s.PS / 2 + (sn.sun.pivot - s.beat) * ppb;
+        const bobAt = (sn, tau) => { const th = SW * Math.sin(2 * Math.PI * (s.beat + tau * bp - sn.sun.pivot) / 2), y = L * Math.cos(th);
+          return { x: pivotX(sn) + L * Math.sin(th) - s.speed * tau, y: sn.sun.top ? s.cTop + y : s.cBot - y }; };
+        const tfl = (-V + Math.sqrt(V * V + 2 * G * Dd)) / G;
+        flipOK = () => { for (let tau = 0; tau <= tfl + 0.25; tau += 0.004) {
+          const d = Math.min(Dd, V * tau + G * tau * tau / 2), py = onFloor ? s.cBot - s.PS - d : s.cTop + d;
+          for (const sn of suns) { const b = bobAt(sn, tau), cx = Math.max(x0 + 4, Math.min(b.x, x1 - 4)), cy = Math.max(py + 4, Math.min(b.y, py + s.PS - 4));
+            if ((cx - b.x) ** 2 + (cy - b.y) ** 2 < (R + 4) ** 2) return false; } } return true; };
+        const next = suns.filter(sn => pivotX(sn) > x0 - 10).sort((a, b) => pivotX(a) - pivotX(b))[0];
+        if (next && pivotX(next) - x1 < 3.6 * ppb) { if (next.sun.top === onFloor && flipOK()) tap(); return; }
+      }
       // Sea currents change gravity mid-flip (the game's CURRENT_PUSH): quicker with the flow, slower against it.
       const toward = onFloor ? -1 : 1, near0 = x0 - 4, cur = (s.currents || []).find(c => c.x < x1 + 260 && c.x + c.w > near0);
-      const gf = cur ? 1 + 0.5 * cur.dir * toward : 1, D = s.cBot - s.cTop - s.PS;
+      const gf = cur ? 1 + 0.65 * cur.dir * toward : 1, D = s.cBot - s.cTop - s.PS;
       const tf = (-V + Math.sqrt(V * V + 2 * G * gf * D)) / (G * gf), reach = s.speed * tf;
       if (s.obs.some(r => !r.off && r.x < x1 + 4 && r.x + r.w > x0 - 4)) return;
       const clear = !s.obs.some(r => !r.off && r.x < x1 + reach + 10 && r.x + r.w > x0 - 4);
       const wall = s.obs.filter(r => r.type === 'wall' && r.x + r.w > x0).sort((a, b) => a.x - b.x)[0];
       if (wall) {
-        const blocks = onFloor ? wall.y + wall.h >= s.cBot - 1 : wall.y <= s.cTop + 1;
+        // a loose cave rock blocks the surface it will land on, not the one it hangs from
+        const blocks = wall.rock ? wall.rock === (onFloor ? 1 : -1) : onFloor ? wall.y + wall.h >= s.cBot - 1 : wall.y <= s.cTop + 1;
         const midNear = s.obs.some(r => r.type === 'mid' && !r.off && r.x < x1 + reach + 10 && r.x + r.w > x0 - 4);
-        if (blocks && wall.x - x1 < reach + 45 && !midNear) { tap(); return; }
+        if (blocks && wall.x - x1 < reach + 45 && !midNear && flipOK()) { tap(); return; }
       }
       if (clear && Math.random() < chase) {
         const far = onFloor ? -1 : 1;
-        if (s.orbs.find(o => o.pos === far && o.x > x0 && o.x - (x0 + s.PS / 2) < reach + 8)) tap();
+        if (s.orbs.find(o => o.pos === far && o.x > x0 && o.x - (x0 + s.PS / 2) < reach + 8) && flipOK()) tap();
       }
     }, 5);
   }, chase);
