@@ -119,7 +119,20 @@ let freshSide = false; // after a warp the player may be on either surface
 // ----- Daily challenge: same course for everyone on the same local date -----
 const DAILY_EPOCH = Date.UTC(2026, 10, 29);                 // Daily #1
 const GAME_URL = 'https://netpunk80-create.github.io/flipside-rush/';
-const WORLD_EMOJI = {neon:'🟦',cave:'🟪',sea:'🟩',factory:'🟧',sky:'☁️',jungle:'🌿',space:'🚀',candy:'🍬'};
+// One colored tile per world, in the share text and on the end screen (the same colors in both).
+const WORLD_EMOJI = {neon:'🟦',cave:'🟪',sea:'🟩',factory:'🟧',sky:'🟨',jungle:'🟫',space:'⬜',candy:'🟥'};
+const WORLD_TILE = {neon:'#3d8bff',cave:'#a35cff',sea:'#2fbf71',factory:'#ff8a2a',sky:'#ffd23f',jungle:'#a0703c',space:'#e8ecf5',candy:'#ff4d5e'};
+function worldTiles(st, cx, y) {   // the worlds this run reached; a loop count when it went round more than once
+  const n = WORLDS.length, s = 16, gap = 6, w = n * s + (n - 1) * gap, x0 = cx - w / 2, loops = Math.floor((st - 1) / n) + 1;
+  for (let k = 1; k <= n; k++) {
+    const x = x0 + (k - 1) * (s + gap), reached = loops > 1 || k <= st, here = (st - 1) % n + 1 === k;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, s, s, 3); else ctx.rect(x, y, s, s);
+    ctx.fillStyle = reached ? WORLD_TILE[WORLDS[k - 1]] : 'rgba(255,255,255,0.08)'; ctx.fill();
+    if (here) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+    else if (!reached) { ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+  if (loops > 1) { ctx.font = '700 13px system-ui,sans-serif'; ctx.fillStyle = '#c7d5e1'; ctx.textAlign = 'left'; ctx.fillText('\u00d7' + loops, x0 + w + 8, y + s / 2 + 1); ctx.textAlign = 'center'; }
+}
 const dailyNumber = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAILY_EPOCH) / 86400000) + 1;
 // Reseeded at every stage so the course stays identical even though players reach each stage at different moments.
 function dailySeed(n, st) { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(st + 0x27d4eb2f, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) || 1; }
@@ -2640,10 +2653,11 @@ function render() {
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
     else { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(daily ? 'TODAY\'S BEST  ' + dailyToday().best : 'BEST  ' + best, W / 2, H / 2 + 20); }
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#a4bdcb';ctx.fillText(`${runStats.orbs} orbs · best chain ${runStats.bestChain}${runStats.near ? ' · ' + runStats.near + ' near miss' + (runStats.near === 1 ? '' : 'es') : ''}`,W/2,H/2+46);
+    worldTiles(shownStage, W / 2, H / 2 + 62);
     if (deadT > 0.22) {
       ctx.font = '600 18px system-ui, sans-serif';
       ctx.fillStyle = `hsla(${hue},100%,80%,${0.6 + 0.4 * Math.sin(t * 5)})`;
-      ctx.fillText('TAP TO RETRY', W / 2, H / 2 + 86);
+      ctx.fillText('TAP TO RETRY', W / 2, H / 2 + 112);
     }
     ctx.globalAlpha = 1;
   }
