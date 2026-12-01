@@ -1464,21 +1464,37 @@ function caveDepth(scroll,hue){
  }
  ctx.restore();
 }
+// Corals are drawn once per shape into a small cached image and stamped after that: a coral is ~50 strokes,
+// and the sea draws dozens per frame, which made it choppy on phones.
+const coralCache = new Map();
 function artCoral(x,y,size,seed,color,alpha=1){
- ctx.save();ctx.translate(x,y);ctx.globalAlpha*=alpha;ctx.lineCap='round';
+ if(size<2)return;
+ const sz=Math.round(size),sd=((Math.round(seed)%12)+12)%12,key=sz+'|'+sd+'|'+color,k=dpr*scale;
+ let c=coralCache.get(key);
+ if(!c||c.k!==k){
+  if(coralCache.size>400)coralCache.clear();
+  const pw=Math.ceil(sz*1.7+8),ph=Math.ceil(sz*1.45+8),ox=pw/2,oy=Math.ceil(sz*1.3+4),cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.ceil(pw*k));cv.height=Math.max(1,Math.ceil(ph*k));
+  const g=cv.getContext('2d');g.scale(k,k);coralPaint(g,ox,oy,sz,sd,color);
+  c={cv,pw,ph,ox,oy,k};coralCache.set(key,c);
+ }
+ const a=ctx.globalAlpha;ctx.globalAlpha=a*alpha;ctx.drawImage(c.cv,x-c.ox,y-c.oy,c.pw,c.ph);ctx.globalAlpha=a;
+}
+function coralPaint(g,x,y,size,seed,color){
+ g.save();g.translate(x,y);g.lineCap='round';
  for(let branch=0;branch<5;branch++){
   const dx=(branch-2)*size*.2,height=size*(.5+hash(seed+branch)*.5),width=Math.max(1,size*.065);
-  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(dx*.25,-height*.24,dx,-height*.56,dx,-height);ctx.stroke();
+  g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(dx*.25,-height*.24,dx,-height*.56,dx,-height);g.stroke();
   for(let k=0;k<3;k++){
    const yy=-height*(.38+k*.2),direction=(branch+k)%2?1:-1,reach=direction*size*(.12+hash(seed+branch*9+k)*.08);
    const tipX=dx+reach,tipY=yy-size*.14;
-   ctx.strokeStyle=color;ctx.lineWidth=Math.max(.8,width*.55);ctx.beginPath();ctx.moveTo(dx*.8,yy);ctx.bezierCurveTo(dx+reach*.5,yy,tipX,yy-size*.04,tipX,tipY);ctx.stroke();
-   ctx.fillStyle=color;ctx.beginPath();ctx.arc(tipX,tipY,Math.max(.7,width*.55),0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='rgba(238,224,214,.38)';ctx.beginPath();ctx.arc(tipX-.3,tipY-.3,Math.max(.35,width*.19),0,Math.PI*2);ctx.fill();
+   g.strokeStyle=color;g.lineWidth=Math.max(.8,width*.55);g.beginPath();g.moveTo(dx*.8,yy);g.bezierCurveTo(dx+reach*.5,yy,tipX,yy-size*.04,tipX,tipY);g.stroke();
+   g.fillStyle=color;g.beginPath();g.arc(tipX,tipY,Math.max(.7,width*.55),0,Math.PI*2);g.fill();
+   g.fillStyle='rgba(238,224,214,.38)';g.beginPath();g.arc(tipX-.3,tipY-.3,Math.max(.35,width*.19),0,Math.PI*2);g.fill();
   }
-  ctx.fillStyle=color;ctx.beginPath();ctx.arc(dx,-height,Math.max(.8,width*.6),0,Math.PI*2);ctx.fill();
+  g.fillStyle=color;g.beginPath();g.arc(dx,-height,Math.max(.8,width*.6),0,Math.PI*2);g.fill();
  }
- ctx.restore();
+ g.restore();
 }
 function reefDepth(scroll){
  const span=cBot-cTop,slow=scroll*.2;
