@@ -244,9 +244,7 @@ const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)
 const CURRENT_PUSH = 0.65;
 const flipTimeAt = f => (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * f * TRAVEL)) / (G * f);
 const AGAINST_TFLIP = flipTimeAt(1 - CURRENT_PUSH);
-let currentZone = null;
-// Factory piston gauntlet: ceiling pistons slam at cycle beat 0, floor pistons at beat 2 (cycle of 4 beats,
-// counted on the music's beat). Each slam lasts PRESS_OUT beats, leaving ~1.45 beats to flip across.
+let currentZone = null;   // the current being planned; it grows to cover its walls
 // Candy gobstoppers: a ball rolls toward you at GOB_VX times the scroll speed, bouncing between the surfaces
 // every GOB_H beats, timed so it strikes surface o.side just as it reaches you. Be on the other side.
 const GOB_VX = 0.5, GOB_H = 1.2;
@@ -273,9 +271,12 @@ const sunR = () => Math.min(36, (cBot - cTop) * 0.09);
 const sunSwing = () => { const R = sunR(), L = cBot - cTop - R - 2, k = (PS + R + 8) / L; return k >= 1 ? 0 : Math.min(SUN_SWING, Math.acos(k)); };
 const sunAngle = (o, beat = beatPos) => sunSwing() * Math.sin(2 * Math.PI * (beat - o.pivot) / SUN_PERIOD);
 let sunAnchor = 1;
-const PRESS_CYCLE = 4, PRESS_OUT = 0.55, PRESS_LEN = 6;
+// Factory piston gauntlet: ceiling pistons slam at cycle beat 0, floor pistons at beat 3 (a 6-beat cycle counted
+// on the music's beat). A slam is fully out until PRESS_HOLD and gone by PRESS_OUT, leaving ~2.5 beats to flip
+// across. Two countdown ticks on the beats before each slam, and the housing glows for PRESS_WARN beats.
+const PRESS_CYCLE = 6, PRESS_HALF = 3, PRESS_HOLD = 0.3, PRESS_OUT = 0.45, PRESS_LEN = 9, PRESS_WARN = 1.5;
 const pressPhase = (o, beat = beatPos) => (((beat - o.pressAt) % PRESS_CYCLE) + PRESS_CYCLE) % PRESS_CYCLE;
-const pressExt = (o, beat) => { const ph = pressPhase(o, beat); return ph < 0.06 ? ph / 0.06 : ph < 0.4 ? 1 : ph < PRESS_OUT ? (PRESS_OUT - ph) / (PRESS_OUT - 0.4) : 0; };   // the current being planned; it grows to cover its walls
+const pressExt = (o, beat) => { const ph = pressPhase(o, beat); return ph < 0.06 ? ph / 0.06 : ph < PRESS_HOLD ? 1 : ph < PRESS_OUT ? (PRESS_OUT - ph) / (PRESS_OUT - PRESS_HOLD) : 0; };
 function genRandom() { genSeed = (Math.imul(genSeed,1664525) + 1013904223) >>> 0; return genSeed / 4294967296; }
 function notify(message) {
   const el = document.getElementById('notice'); el.textContent = message; el.hidden = false;
@@ -398,7 +399,7 @@ const TIPS = {
   zerog: ['Zero gravity', 'You float slowly, and a tap reverses your drift even mid-air. Steer through the gaps.'],
   dart: ['Dart trap', 'When a carved head glows on your side, a dart is coming down your lane. Flip out of the way.'],
   sunswing: ['Sun pendulum', 'The weight sweeps the far surface at the bottom of its swing. Ride the side it hangs from, and flip while it swings away.'],
-  piston: ['Pistons', 'Ceiling and floor pistons take turns slamming on the beat. Flip between slams to the quiet side.'],
+  piston: ['Pistons', 'Ceiling and floor pistons take turns slamming. Listen for tick, tick, SLAM, and flip to the quiet side between slams.'],
   rockfall: ['Cracked rock', 'Glowing cracks mean it will drop to the far side. Ride the side it hangs from. Solid rocks stay put.'],
   blink: ['Blink wall', 'It swaps sides on every beat, then locks. Watch where it settles and get to the open side.'],
   current: ['Current', 'Flips with the arrows are quick; against them, slow. Flip early against the flow.'],
@@ -575,8 +576,8 @@ function planNext() {
     // The gauntlet starts one beat after a ceiling slam, so the first slam inside is the floor's (cycle beat 2).
     // You can see the pistons pumping long before you reach them, so entry only needs a flip's worth of room.
     let zb=Math.ceil(genEnd+clr+tf+react);while(((zb%PRESS_CYCLE)+PRESS_CYCLE)%PRESS_CYCLE!==1)zb++;
-    for(const fl of [true,false]) obs.push({type:'wall',press:true,floor:fl,pressAt:fl?2:0,b:zb,wb:PRESS_LEN,frac:0.5,passed:false,seed:genRandom()*1000,phrase:patternName});
-    for(const [db,pos] of [[1.25,-1],[3.25,1],[5.25,-1]])orbs.push({b:zb+db,pos,got:false});   // one on the quiet side of each slam
+    for(const fl of [true,false]) obs.push({type:'wall',press:true,floor:fl,pressAt:fl?PRESS_HALF:0,b:zb,wb:PRESS_LEN,frac:0.5,passed:false,seed:genRandom()*1000,phrase:patternName});
+    for(const [db,pos] of [[2.25,-1],[5.25,1],[8.25,-1]])orbs.push({b:zb+db,pos,got:false});   // one on the quiet side of each slam
     genEnd=zb+PRESS_LEN;side=-1;dryWalls=0;freshSide=false;lastPlannedMid=false;generated++;return;   // the last slam (floor) leaves you on the ceiling
   }
   if(intent==='current') {
@@ -1004,6 +1005,10 @@ const sfx = {
     if (!play()) return;
     effectSweep(4200, 900, now(), 0.12, 0.06, 'highpass'); effectTone('triangle', 900, 300, now(), 0.08, 0.05);
   },
+  pistonTick(k) {   // countdown: 2 beats, then 1 beat before a slam
+    if (!play()) return;
+    effectTone('square', k === 1 ? 990 : 740, k === 1 ? 990 : 740, now(), 0.05, 0.045, 2400);
+  },
   pistonSlam() {
     if (!play()) return;
     effectTone('square', 95, 55, now(), 0.12, 0.08, 700); effectSweep(3200, 900, now(), 0.06, 0.05, 'highpass');
@@ -1289,6 +1294,7 @@ function update(dt) {
     for (const o of obs) if (o.press) {
       const ph = pressPhase(o), x = sx(o.b), seen = x < W && x + o.wb * PPB > 0;
       if (o.lastPh !== undefined && ph < o.lastPh && seen) { sfx.pistonSlam(); shake = Math.max(shake, 3); }
+      for (const k of [2, 1]) if (o.lastPh !== undefined && o.lastPh < PRESS_CYCLE - k && ph >= PRESS_CYCLE - k && seen) sfx.pistonTick(k);
       o.lastPh = ph;
     }
     for (const o of obs) if (o.rock && !o.landed) {
@@ -1352,7 +1358,7 @@ function update(dt) {
     }
     updateTutorial();
 
-    if (world === 'sea' && Math.random() < 0.5) parts.push({ x: PX - 2, y: pcy + (Math.random() - 0.5) * 8, vx: -60, vy: -40 - Math.random() * 40, life: 0.7, max: 0.7, size: 2 + Math.random() * 3, col: 'rgba(210,240,255,A)', ring: true });
+    if (world === 'sea' && Math.random() < (liteFX ? 0.25 : 0.5)) parts.push({ x: PX - 2, y: pcy + (Math.random() - 0.5) * 8, vx: -60, vy: -40 - Math.random() * 40, life: 0.7, max: 0.7, size: 2 + Math.random() * 3, col: 'rgba(210,240,255,A)', ring: true });
     if (world === 'factory' && !settings.reducedMotion && Math.random() < .3) parts.push({ x: PX + 2, y: pcy + (Math.random() - .5) * 8, vx: -60, vy: (Math.random() - .5) * 35, life: .3, max: .3, size: 1.5, col: 'rgba(255,193,103,A)' });
     if (cave) parts.push({ x: PX + 1, y: pcy + 3 * Math.cos(p.rot) + (Math.random() - 0.5) * 4, vx: -140 - Math.random() * 80, vy: (Math.random() - 0.5) * 30, life: 0.28, max: 0.28, size: 2 + Math.random() * 3, hue: 35 });
     trail.push({ x: pcx, y: pcy });
@@ -1396,7 +1402,11 @@ function land(y, surf) {
 }
 
 // ---------- Render ----------
-function glow(color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
+// Phones get a lighter Deep Sea: no glow blur, simpler light shafts and edges, fewer bubbles. Its many blurred,
+// clipped and translucent layers made it the one world that stuttered on phone GPUs. Set once per frame in render().
+const touchDevice = matchMedia('(pointer: coarse)');
+let liteFX = false;
+function glow(color, blur) { ctx.shadowColor = color; ctx.shadowBlur = liteFX ? 0 : blur; }
 
 const taper = f => 0.42 + 0.58 * Math.min(1, f / 0.65); // cave spike width (fraction) at depth f from the tip
 function edgeN(wx, s) { return 2 + 3 * Math.sin(wx * 0.031 + s) + 2 * Math.sin(wx * 0.077 + s * 2.1) + 1.5 * Math.sin(wx * 0.19 + s * 3.7); }
@@ -1458,21 +1468,37 @@ function caveDepth(scroll,hue){
  }
  ctx.restore();
 }
+// Corals are drawn once per shape into a small cached image and stamped after that: a coral is ~50 strokes,
+// and the sea draws dozens per frame, which made it choppy on phones.
+const coralCache = new Map();
 function artCoral(x,y,size,seed,color,alpha=1){
- ctx.save();ctx.translate(x,y);ctx.globalAlpha*=alpha;ctx.lineCap='round';
+ if(size<2)return;
+ const sz=Math.round(size),sd=((Math.round(seed)%12)+12)%12,key=sz+'|'+sd+'|'+color,k=dpr*scale;
+ let c=coralCache.get(key);
+ if(!c||c.k!==k){
+  if(coralCache.size>400)coralCache.clear();
+  const pw=Math.ceil(sz*1.7+8),ph=Math.ceil(sz*1.45+8),ox=pw/2,oy=Math.ceil(sz*1.3+4),cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.ceil(pw*k));cv.height=Math.max(1,Math.ceil(ph*k));
+  const g=cv.getContext('2d');g.scale(k,k);coralPaint(g,ox,oy,sz,sd,color);
+  c={cv,pw,ph,ox,oy,k};coralCache.set(key,c);
+ }
+ const a=ctx.globalAlpha;ctx.globalAlpha=a*alpha;ctx.drawImage(c.cv,x-c.ox,y-c.oy,c.pw,c.ph);ctx.globalAlpha=a;
+}
+function coralPaint(g,x,y,size,seed,color){
+ g.save();g.translate(x,y);g.lineCap='round';
  for(let branch=0;branch<5;branch++){
   const dx=(branch-2)*size*.2,height=size*(.5+hash(seed+branch)*.5),width=Math.max(1,size*.065);
-  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(dx*.25,-height*.24,dx,-height*.56,dx,-height);ctx.stroke();
+  g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(dx*.25,-height*.24,dx,-height*.56,dx,-height);g.stroke();
   for(let k=0;k<3;k++){
    const yy=-height*(.38+k*.2),direction=(branch+k)%2?1:-1,reach=direction*size*(.12+hash(seed+branch*9+k)*.08);
    const tipX=dx+reach,tipY=yy-size*.14;
-   ctx.strokeStyle=color;ctx.lineWidth=Math.max(.8,width*.55);ctx.beginPath();ctx.moveTo(dx*.8,yy);ctx.bezierCurveTo(dx+reach*.5,yy,tipX,yy-size*.04,tipX,tipY);ctx.stroke();
-   ctx.fillStyle=color;ctx.beginPath();ctx.arc(tipX,tipY,Math.max(.7,width*.55),0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='rgba(238,224,214,.38)';ctx.beginPath();ctx.arc(tipX-.3,tipY-.3,Math.max(.35,width*.19),0,Math.PI*2);ctx.fill();
+   g.strokeStyle=color;g.lineWidth=Math.max(.8,width*.55);g.beginPath();g.moveTo(dx*.8,yy);g.bezierCurveTo(dx+reach*.5,yy,tipX,yy-size*.04,tipX,tipY);g.stroke();
+   g.fillStyle=color;g.beginPath();g.arc(tipX,tipY,Math.max(.7,width*.55),0,Math.PI*2);g.fill();
+   g.fillStyle='rgba(238,224,214,.38)';g.beginPath();g.arc(tipX-.3,tipY-.3,Math.max(.35,width*.19),0,Math.PI*2);g.fill();
   }
-  ctx.fillStyle=color;ctx.beginPath();ctx.arc(dx,-height,Math.max(.8,width*.6),0,Math.PI*2);ctx.fill();
+  g.fillStyle=color;g.beginPath();g.arc(dx,-height,Math.max(.8,width*.6),0,Math.PI*2);g.fill();
  }
- ctx.restore();
+ g.restore();
 }
 function reefDepth(scroll){
  const span=cBot-cTop,slow=scroll*.2;
@@ -1684,13 +1710,12 @@ function seaBG(scroll, hue, pulse) {
   g.addColorStop(0, '#124962'); g.addColorStop(0.4, '#092c44'); g.addColorStop(1, '#061c30');
   ctx.fillStyle = g; ctx.fillRect(0, cTop, W, cBot - cTop);
   // Broad soft shafts with a brighter core, fading before the floor.
-  const ps = scroll * 0.12;
+  const ps = scroll * 0.12, ray = ctx.createLinearGradient(0, cTop, 0, cBot);   // one gradient serves every shaft
+  ray.addColorStop(0, 'rgba(109,216,224,0.13)'); ray.addColorStop(1, 'rgba(51,130,159,0)');
   for (let i = Math.floor(ps / 210) - 1; i <= Math.ceil((ps + W) / 210); i++) {
     const x = i * 210 - ps + Math.sin(clock * 0.3 + i) * 20;
-    const ray = ctx.createLinearGradient(0, cTop, 0, cBot);
-    ray.addColorStop(0, 'rgba(109,216,224,0.13)'); ray.addColorStop(1, 'rgba(51,130,159,0)');
     artPoly([[x, cTop], [x + 28, cTop], [x + 220, cBot], [x + 60, cBot]], ray);
-    artPoly([[x + 8, cTop], [x + 15, cTop], [x + 155, cBot], [x + 100, cBot]], ray);
+    if (!liteFX) artPoly([[x + 8, cTop], [x + 15, cTop], [x + 155, cBot], [x + 100, cBot]], ray);
   }
   // Sunken arcade in the far background.
   const ruins = scroll * 0.18;
@@ -1711,7 +1736,7 @@ function seaBG(scroll, hue, pulse) {
           ctx.beginPath(); ctx.moveTo(x + k * 10, cBot);
           for (let j = 1; j <= 9; j++) ctx.lineTo(x + k * 10 + Math.sin(clock * 0.9 + i + j * 0.5) * j * 1.4, cBot - height * j / 9);
           ctx.strokeStyle = layer ? '#235c62' : '#1b4956'; ctx.lineWidth = 3 + layer * 2; ctx.stroke();
-          for(let leaf=2;leaf<=7;leaf+=2)extraLeaf(x+k*10+Math.sin(clock*.9+i+leaf*.5)*leaf*1.4,cBot-height*leaf/9,3+layer,15+layer*3,leaf%4?-.65:.65,layer?'rgba(50,112,103,.55)':'rgba(35,83,88,.5)');
+          if(!liteFX)for(let leaf=2;leaf<=7;leaf+=2)extraLeaf(x+k*10+Math.sin(clock*.9+i+leaf*.5)*leaf*1.4,cBot-height*leaf/9,3+layer,15+layer*3,leaf%4?-.65:.65,layer?'rgba(50,112,103,.55)':'rgba(35,83,88,.5)');
         }
       }
     }
@@ -1736,7 +1761,7 @@ function seaEdges(scroll, rail, pulse, yMin, yMax) {
   let g = ctx.createLinearGradient(0, cTop, 0, cTop - 90);
   g.addColorStop(0, '#81bcc9'); g.addColorStop(0.15, '#2c617b'); g.addColorStop(1, '#091c30');
   ctx.fillStyle = g; edgeBand(cTop, -1, 2.2, yMin, scroll); ctx.fill();
-  ctx.save(); edgeBand(cTop, -1, 2.2, yMin, scroll); ctx.clip();
+  ctx.save(); if (!liteFX) { edgeBand(cTop, -1, 2.2, yMin, scroll); ctx.clip(); }
   for (let i = Math.floor(scroll / 75) - 1; i <= Math.ceil((scroll + W) / 75); i++) {
     const x = i * 75 - scroll;
     const depth = 18 + hash(i) * 50;
@@ -1746,7 +1771,7 @@ function seaEdges(scroll, rail, pulse, yMin, yMax) {
   g = ctx.createLinearGradient(0, cBot, 0, cBot + 100);
   g.addColorStop(0, '#3d7576'); g.addColorStop(0.2, '#23454e'); g.addColorStop(1, '#091b28');
   ctx.fillStyle = g; edgeBand(cBot, 1, 5.9, yMax, scroll); ctx.fill();
-  ctx.save(); edgeBand(cBot, 1, 5.9, yMax, scroll); ctx.clip();
+  ctx.save(); if (!liteFX) { edgeBand(cBot, 1, 5.9, yMax, scroll); ctx.clip(); }
   for (let i = Math.floor(scroll / 62) - 1; i <= Math.ceil((scroll + W) / 62); i++) {
     const x = i * 62 - scroll;
     ctx.fillStyle = '#29404e'; ctx.beginPath(); ctx.ellipse(x + 20, cBot + 38, 32, 14, -0.2, 0, Math.PI * 2); ctx.fill();
@@ -1935,10 +1960,14 @@ function factoryWall(r,o,pending) {
 }
 function pistonRow(r,o) {
   // striped housing along the surface, glowing as the next slam nears, and a row of piston heads when out
-  const x0=sx(o.b),w=o.wb*PPB,hy=o.floor?cBot:cTop-12,toSlam=PRESS_CYCLE-pressPhase(o),warn=toSlam<0.75?1-toSlam/0.75:0;
+  const x0=sx(o.b),w=o.wb*PPB,hy=o.floor?cBot:cTop-12,toSlam=PRESS_CYCLE-pressPhase(o),warn=toSlam<PRESS_WARN?1-toSlam/PRESS_WARN:0;
   ctx.save();ctx.beginPath();ctx.rect(x0,hy,w,12);ctx.clip();ctx.fillStyle='#1d2b2d';ctx.fillRect(x0,hy,w,12);
   for(let x=x0-12;x<x0+w;x+=16)artPoly([[x,hy+12],[x+8,hy+12],[x+16,hy],[x+8,hy]],`rgba(${230+25*warn},${170-90*warn},70,${0.55+0.45*warn})`);ctx.restore();
-  if(warn>0){glow('#ff7a3c',8+16*warn);ctx.fillStyle=`rgba(255,120,60,${0.35*warn})`;ctx.fillRect(x0,o.floor?cBot-4:cTop,w,4);ctx.shadowBlur=0;}
+  if(warn>0){glow('#ff7a3c',8+16*warn);ctx.fillStyle=`rgba(255,120,60,${0.35*warn})`;ctx.fillRect(x0,o.floor?cBot-4:cTop,w,4);ctx.shadowBlur=0;
+    // red arrows pointing into the corridor, flashing on each countdown beat
+    const flash=toSlam<=2?0.5+0.5*Math.cos(Math.PI*2*(toSlam%1)):0.3,d=o.floor?-1:1,ay=o.floor?cBot-10:cTop+10;
+    ctx.strokeStyle=`rgba(255,70,50,${(0.35+0.65*flash)*warn})`;ctx.lineWidth=3;ctx.beginPath();
+    for(let x=x0+30;x<x0+w-10;x+=90){ctx.moveTo(x-9,ay);ctx.lineTo(x,ay+d*9);ctx.lineTo(x+9,ay);}ctx.stroke();}
   if(r.h<1)return;
   const n=Math.max(1,Math.round(w/46)),sw=w/n;
   for(let k=0;k<n;k++)factoryWall({x:x0+k*sw,w:sw,y:r.y,h:r.h},o,false);
@@ -2281,6 +2310,7 @@ function worldXform() {
   ctx.translate(0, offY);
 }
 function render() {
+  liteFX = touchDevice.matches && worldNow() === 'sea';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#05060f';

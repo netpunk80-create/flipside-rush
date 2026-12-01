@@ -79,7 +79,7 @@ async function installBot(page, { chase = 1 } = {}) {
       const presses = s.obs.filter(r => r.press); s.obs = s.obs.filter(r => !r.press);
       if (presses.length) {
         const bp = s.bpm / 60, Dp = s.cBot - s.cTop - s.PS, tfp = (-V + Math.sqrt(V * V + 2 * G * Dp)) / G;
-        const out = (pr, tau) => { const ph = (((s.beat + tau * bp - pr.press.at) % 4) + 4) % 4; return ph < 0.6 || ph > 3.96; };
+        const out = (pr, tau) => { const ph = (((s.beat + tau * bp - pr.press.at) % 6) + 6) % 6; return ph < 0.5 || ph > 5.96; };   // the game's PRESS_CYCLE and PRESS_OUT
         const over = (pr, tau) => pr.pzx - s.speed * tau < x1 + 6 && pr.pzx + pr.pzw - s.speed * tau > x0 - 6;
         const hits = (floor, a, b) => presses.some(pr => pr.press.floor === floor && [...Array(21)].some((_, i) => { const tau = a + (b - a) * i / 20; return over(pr, tau) && out(pr, tau); }));
         if (hits(onFloor, 0, tfp * 0.6 + 0.12) && !hits(!onFloor, tfp * 0.4, tfp + 0.05) && !hits(onFloor, 0, 0.04)) { tap(); return; }
