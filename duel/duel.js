@@ -86,6 +86,7 @@ let round = 1, wind = 0, timer = AIM_TIME, lastTick = 0;
 let shells = [], parts = [], rings = [], texts = [];
 let shake = 0, flipHeld = false, aiPlan = null, settleT = 0, overT = 0, thinkT = 0, acc = 0;
 let lastMark = null, drag = null, paused = false;
+let ghost = null, path = [], lastShot = null; // last shot's path and its angle/power
 let stars = [], ridge = [];
 
 // ---- Terrain ----
@@ -196,7 +197,7 @@ function newMatch() {
   for (const t of tanks) { t.hp = 100; t.shown = 100; }
   tanks[0].angle = tanks[0].shownAngle = 45 * D2R; tanks[0].power = 620;
   tanks[1].angle = tanks[1].shownAngle = 135 * D2R;
-  round = 1; shells = []; parts = []; rings = []; texts = []; lastMark = null;
+  round = 1; shells = []; parts = []; rings = []; texts = []; lastMark = null; ghost = null; path = []; lastShot = null;
   showPanel(null); paused = false; startRound();
   cv.focus();
 }
@@ -208,6 +209,7 @@ function startRound() {
 function fire() {
   if (mode !== 'aim') return;
   const p = tanks[0];
+  lastShot = { a: Math.round(p.angle / D2R), pct: powerPct(p.power) }; path = []; ghost = null;
   shells = [makeShell(0, p.angle, p.power, null), makeShell(1, aiPlan.a, aiPlan.v, aiPlan.f)];
   tanks[1].angle = tanks[1].shownAngle = aiPlan.a;
   mode = 'flight'; flipHeld = false; drag = null; acc = 0;
@@ -277,11 +279,12 @@ function update(dt) {
         stepShell(s, want);
         if (s.flipping && !was && s.owner === 0) sfx.flip();
         const h = hitTest(s);
-        if (h) { s.done = true; if (h.kind !== 'out') explode(s, h); }
+        if (h) { s.done = true; if (s.owner === 0) path.push(s.x, s.y, 0); if (h.kind !== 'out') explode(s, h); }
       }
     }
+    const ps = shells[0]; if (ps && !ps.done) path.push(ps.x, ps.y, ps.flipping ? 1 : 0);
     for (const s of shells) if (!s.done) { s.trail.push(s.x, s.y, s.flipping ? 1 : 0); if (s.trail.length > 180) s.trail.splice(0, 3); }
-    if (shells.every(s => s.done)) { mode = 'settle'; settleT = 0; }
+    if (shells.every(s => s.done)) { mode = 'settle'; settleT = 0; ghost = path; }
   }
   // Tanks fall into craters.
   let settled = true;
@@ -341,6 +344,14 @@ function draw() {
   const xl = -ox / sc - 30, xr = (cw - ox) / sc + 30, yb = (ch - oy) / sc + 30;
 
   drawSun(); drawRidge(xl, xr, yb); drawTerrain(xl, xr, yb);
+  if (ghost && ghost.length > 3 && mode === 'aim') {
+    cx.lineWidth = 2.5; cx.lineCap = 'round'; cx.setLineDash([2, 9]); cx.globalAlpha = 0.45;
+    for (let i = 3; i < ghost.length; i += 3) {
+      cx.strokeStyle = ghost[i + 2] ? GOLD : CYAN;
+      cx.beginPath(); cx.moveTo(ghost[i - 3], ghost[i - 2]); cx.lineTo(ghost[i], ghost[i + 1]); cx.stroke();
+    }
+    cx.setLineDash([]); cx.globalAlpha = 1;
+  }
   if (lastMark && mode === 'aim') {
     cx.strokeStyle = CYAN; cx.globalAlpha = 0.5; cx.lineWidth = 2.5; cx.beginPath();
     cx.moveTo(lastMark.x - 8, lastMark.y - 8); cx.lineTo(lastMark.x + 8, lastMark.y + 8);
@@ -490,7 +501,8 @@ function drawHUD() {
   if (mode === 'aim') {
     const p = tanks[0], sx = ox + p.x * sc, sy = oy + (p.y + 34) * sc;
     cx.font = '700 ' + f * 0.75 + 'px system-ui,sans-serif'; cx.textAlign = 'center'; cx.fillStyle = CYAN;
-    cx.fillText(Math.round(p.angle / D2R) + '°  ' + Math.round((p.power - MIN_V) / (MAX_V - MIN_V) * 100) + '%', sx, sy + f * 0.6);
+    cx.fillText(Math.round(p.angle / D2R) + '°  ' + powerPct(p.power) + '%', sx, sy + f * 0.6);
+    if (lastShot) { cx.globalAlpha = 0.6; cx.font = '600 ' + f * 0.65 + 'px system-ui,sans-serif'; cx.fillText('last ' + lastShot.a + '°  ' + lastShot.pct + '%', sx, sy + f * 1.45); cx.globalAlpha = 1; }
   }
   // Slingshot band
   if (drag && mode === 'aim') {
@@ -536,14 +548,16 @@ function frame(now) {
 }
 
 // ---- Input ----
-function maxDrag() { return clamp(Math.min(cw, ch) * 0.38, 110, 320); }
+// Full power needs a long drag (about a third of the screen diagonal), so small finger moves change little.
+function maxDrag() { return clamp(Math.hypot(cw, ch) * 0.36, 200, 420); }
+function powerPct(v) { return Math.round((v - MIN_V) / (MAX_V - MIN_V) * 100); }
 function applyDrag() {
   const p = tanks[0], dx = drag.sx - drag.x, dyUp = drag.y - drag.sy, len = Math.hypot(dx, dyUp);
   if (len < 14) { p.angle = drag.a0; p.power = drag.p0; return; }
   let a = Math.atan2(dyUp, dx);
   if (a < 0) a = a < -Math.PI / 2 ? Math.PI - 3 * D2R : 3 * D2R;
-  p.angle = clamp(a, 3 * D2R, 177 * D2R);
-  p.power = MIN_V + (MAX_V - MIN_V) * Math.min(1, len / maxDrag());
+  p.angle = Math.round(clamp(a, 3 * D2R, 177 * D2R) / D2R) * D2R;
+  p.power = MIN_V + (MAX_V - MIN_V) * Math.round(Math.min(1, len / maxDrag()) * 100) / 100;
 }
 const panelOpen = () => !['menu', 'pause', 'end'].every(id => document.getElementById(id).hidden);
 cv.addEventListener('pointerdown', e => {
@@ -581,8 +595,8 @@ addEventListener('keydown', e => {
     const st = e.shiftKey ? 5 : 1;
     if (e.key === 'ArrowLeft') p.angle = clamp(p.angle + st * D2R, 3 * D2R, 177 * D2R);
     else if (e.key === 'ArrowRight') p.angle = clamp(p.angle - st * D2R, 3 * D2R, 177 * D2R);
-    else if (e.key === 'ArrowUp') p.power = clamp(p.power + st * 8, MIN_V, MAX_V);
-    else if (e.key === 'ArrowDown') p.power = clamp(p.power - st * 8, MIN_V, MAX_V);
+    else if (e.key === 'ArrowUp') p.power = clamp(p.power + st * (MAX_V - MIN_V) / 100, MIN_V, MAX_V);
+    else if (e.key === 'ArrowDown') p.power = clamp(p.power - st * (MAX_V - MIN_V) / 100, MIN_V, MAX_V);
     else if (isFireKey(e)) { if (!e.repeat) fire(); }
     else return;
     e.preventDefault();
