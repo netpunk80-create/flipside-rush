@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS scores (
   score    INTEGER NOT NULL,   -- best score that day
   stage    INTEGER NOT NULL,   -- stage reached on that run
   progress INTEGER NOT NULL,   -- obstacles + orbs passed on that run
+  upright  INTEGER NOT NULL DEFAULT 0,  -- 1 if that run was played upright (portrait) the whole way
   submits  INTEGER NOT NULL DEFAULT 1,
   updated  INTEGER NOT NULL,   -- when the best score was set (ties: earlier wins)
   PRIMARY KEY (day, device)

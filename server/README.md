@@ -10,7 +10,7 @@ The daily leaderboard runs on Cloudflare: a Worker (`worker.js`) in front of a D
 | Request | Purpose |
 |---|---|
 | `GET /daily/:day?device=ID` | Today's top 50, the number of players, and this device's rank |
-| `POST /daily/:day` | Submit a run: `{ device, name, score, progress, stage, duration }` |
+| `POST /daily/:day` | Submit a run: `{ device, name, score, progress, stage, duration, upright }` (`upright` is optional: `true` if the whole run was played upright, shown as a badge) |
 
 - Players are anonymous: a random device ID kept in their browser plus a nickname they choose. Each device keeps its **best score per day**.
 - The current day and the day before are open (players behind UTC are still on yesterday's daily).
@@ -45,6 +45,8 @@ CLOUDFLARE_API_TOKEN=... npx wrangler deploy
 
 `schema.sql` creates the table (`npx wrangler d1 execute flipside-leaderboard --remote --file schema.sql`). It has already been applied.
 
+Schema changes for an existing database live in `migrations/` and are applied the same way (`--file migrations/0001_upright.sql`), before deploying the worker that uses them. `0001_upright.sql` adds the upright badge column.
+
 ## Privacy
 
-Stored per entry: the day, the anonymous device ID, the nickname, score, stage, progress, number of submissions, and when the best score was set. No accounts, emails, or IP addresses are stored by this code (Cloudflare itself may keep standard request logs). Device IDs are never sent back to players.
+Stored per entry: the day, the anonymous device ID, the nickname, score, stage, progress, whether the run was played upright, number of submissions, and when the best score was set. No accounts, emails, or IP addresses are stored by this code (Cloudflare itself may keep standard request logs). Device IDs are never sent back to players.
