@@ -597,6 +597,8 @@ function initUI() {
   document.getElementById('sound-button').onclick = toggleMute;
   document.getElementById('settings-open').onclick = () => showDialog('settings');
   document.getElementById('pause-settings').onclick = () => showDialog('settings');
+  const quit = document.getElementById('pause-quit');   // ends the run without saving its score
+  if (quit) quit.onclick = () => { practiceWorld = 0; reset(); daily = false; state = 'menu'; syncUI(); cv.focus({preventScroll:true}); };
   document.getElementById('goals-open').onclick = () => showDialog('goals');
   const wo = document.getElementById('worlds-open');
   if (wo) {
