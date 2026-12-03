@@ -84,7 +84,8 @@ const savedSettings = readStore('flipside_rush_settings_v1', {});
 const settings = {
   music: clamp01(savedSettings?.music), effects: clamp01(savedSettings?.effects),
   reducedMotion: typeof savedSettings?.reducedMotion === 'boolean' ? savedSettings.reducedMotion : matchMedia('(prefers-reduced-motion: reduce)').matches,
-  tips: savedSettings?.tips !== false
+  tips: savedSettings?.tips !== false,
+  upright: savedSettings?.upright === true   // chose to play upright on a phone: stop asking them to turn sideways
 };
 const GOALS = [
   { id:'first-world', title:'Through the grid', copy:'Reach Crystal Cave.', trail:'Amber', hue:42, target:2, value:c => c.maxStage },
@@ -97,7 +98,8 @@ const GOALS = [
   {id:'jungle-arrival',title:'Into the canopy',copy:'Reach Jungle Ruins.',trail:'Fern',hue:142,target:1,value:c=>c.visited.includes('jungle')?1:0},
   {id:'space-arrival',title:'Orbital',copy:'Reach Space Station.',trail:'Ion',hue:265,target:1,value:c=>c.visited.includes('space')?1:0},
   {id:'candy-arrival',title:'Sweet arrival',copy:'Reach Candy Factory.',trail:'Sherbet',hue:328,target:1,value:c=>c.visited.includes('candy')?1:0},
-  {id:'grand-tour',title:'The grand tour',copy:'Visit all eight worlds.',trail:'Aurora',hue:185,target:8,value:c=>c.visited.length}
+  {id:'grand-tour',title:'The grand tour',copy:'Visit all eight worlds.',trail:'Aurora',hue:185,target:8,value:c=>c.visited.length},
+  {id:'upright-sea',title:'Standing tall',copy:'Reach Deep Sea in one run played upright the whole way.',trail:'Violet',hue:290,target:1,value:c=>c.uprightSea?1:0}
 ];
 const savedCareer = readStore('flipside_rush_progress_v1', {});
 const safeCount = n => Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
@@ -106,7 +108,7 @@ const migrateStage=n=>n>0?Math.floor((n-1)/savedWorldCount)*WORLDS.length+(n-1)%
 const career = {
   worldSet:8,visited:Array.isArray(savedCareer?.visited)?[...new Set(savedCareer.visited.filter(w=>WORLDS.includes(w)))]:WORLDS.slice(0,Math.min(4,Math.max(1,safeCount(savedCareer?.maxStage)))),
   maxStage: Math.max(1,migrateStage(safeCount(savedCareer?.maxStage))), totalOrbs:safeCount(savedCareer?.totalOrbs),
-  bestChain:safeCount(savedCareer?.bestChain), cleanWorld: savedCareer?.cleanWorld === true,
+  bestChain:safeCount(savedCareer?.bestChain), cleanWorld: savedCareer?.cleanWorld === true, uprightSea: savedCareer?.uprightSea === true,
   unlocked:Array.isArray(savedCareer?.unlocked) ? savedCareer.unlocked.filter(id => GOALS.some(g => g.id === id)) : [],
   equipped:typeof savedCareer?.equipped === 'string' ? savedCareer.equipped : ''
 };
@@ -155,7 +157,7 @@ async function submitBest(r = dailyToday()) {
   const name = playerName();
   if (MODE !== 'game' || !name || !r.run || r.run.sent) return '';
   try {
-    board = await boardCall(r.n, { device: deviceId(), name, score: r.run.score, progress: r.run.progress, stage: r.run.stage, duration: r.run.duration });
+    board = await boardCall(r.n, { device: deviceId(), name, score: r.run.score, progress: r.run.progress, stage: r.run.stage, duration: r.run.duration, upright: !!r.run.upright });
     boardError = ''; r.run.sent = true; if (!r.past) writeStore(DAILY_KEY, r); syncUI(); renderBoard(); return '';
   } catch (e) { return e.code || 'offline'; }
 }
@@ -170,6 +172,10 @@ function renderBoard() {
     const li = document.createElement('li'); if (cls) li.className = cls;
     for (const [c, v] of [['rank', '#' + e.rank], ['name', e.name], ['score', e.score], ['stage', 'Stage ' + stageLabel(e.stage)]]) {
       const span = document.createElement('span'); span.className = c; span.textContent = v; li.append(span);   // names are player text: never HTML
+      if (c === 'name' && e.upright) {   // the name shortens before the badge does
+        const n = document.createElement('span'); n.textContent = v; span.className = 'name has-tag'; span.replaceChildren(n);
+        const tag = document.createElement('small'); tag.className = 'upright-tag'; tag.textContent = 'UPRIGHT'; tag.title = 'Played upright the whole run (harder)'; span.append(tag);
+      }
     }
     list.append(li);
   };
@@ -265,6 +271,7 @@ function recordStage(st) {
   career.maxStage = Math.max(career.maxStage,st);
   const visitedWorld=worldOf(st);if(!career.visited.includes(visitedWorld))career.visited.push(visitedWorld);
   if (stageOrbs >= 3 && runStats.stageMisses === 0) career.cleanWorld = true;
+  if (runStats.upright && st >= 3) career.uprightSea = true;
   checkGoals();
 }
 function applyAudioSettings() {
@@ -280,7 +287,27 @@ function goLandscape() {
   if (!coarse.matches || document.fullscreenElement || !document.fullscreenEnabled) return;
   try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch (e) {}
 }
-matchMedia('(orientation: portrait)').addEventListener?.('change', () => { if (state === 'play' && !paused) setPaused(true, 'Screen turned. Resume when you are ready.'); });
+// Upright play is harder (less of the track is in view). A run only counts as upright if it is played upright
+// the whole way; turning sideways mid-run drops that for the rest of the run.
+addEventListener('resize', () => {
+  if (state === 'play' && !tutorial && runStats?.upright && !vertical) { runStats.upright = false; runStats.leftUpright = true; }
+  if (openDialog === 'rotate' && !vertical) { const go = pendingStart; closeDialog(); pendingStart = null; go?.(); }
+});
+matchMedia('(orientation: portrait)').addEventListener?.('change', e => {
+  if (state !== 'play' || paused) return;
+  const lost = !e.matches && !tutorial && (runStats?.upright || runStats?.leftUpright);
+  if (lost) { runStats.upright = false; runStats.leftUpright = true; }
+  setPaused(true, lost ? 'Screen turned. This run no longer counts as upright.' : 'Screen turned. Resume when you are ready.');
+});
+// New phone players holding the phone upright are asked to turn it sideways before a run starts.
+// Turning the phone starts the run; "Play upright (harder)" is remembered (Settings can bring the reminder back).
+let pendingStart = null;
+function gateStart(go) {
+  if (MODE !== 'game' || !coarse.matches || !vertical || settings.upright || !document.getElementById('rotate-panel')) return go();
+  pendingStart = go; previousFocus = document.activeElement; openDialog = 'rotate';
+  document.getElementById('rotate-panel').hidden = false; syncUI();
+  document.getElementById('rotate-upright').focus({preventScroll:true});
+}
 function syncUI() {
   document.getElementById('pause-button').hidden = state !== 'play';
   const sound = document.getElementById('sound-button'); sound.textContent = muted ? 'Sound off' : 'Sound on';
@@ -320,9 +347,10 @@ function showDialog(name) {
   syncUI();document.getElementById(name+'-panel').querySelector('.panel').scrollTop=0;
   document.getElementById(name === 'settings' ? 'music-volume' : 'goals-title').focus({preventScroll:true});
 }
+function syncUprightSetting() { const b = document.getElementById('upright-setting'); if (b) b.checked = !settings.upright; }
 function closeDialog() {
   document.getElementById('settings-panel').hidden = true; document.getElementById('goals-panel').hidden = true; document.getElementById('share-panel').hidden = true;
-  for (const id of ['board-panel', 'name-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
+  for (const id of ['board-panel', 'name-panel', 'rotate-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
   openDialog = ''; syncUI();
   if (paused) document.getElementById('resume-button').focus();
   else if (previousFocus?.isConnected) previousFocus.focus();
@@ -420,9 +448,14 @@ function initUI() {
   document.getElementById('goals-close').onclick = closeDialog;
   document.getElementById('settings-close-top').onclick = closeDialog;
   document.getElementById('goals-close-top').onclick = closeDialog;
-  document.getElementById('tutorial-replay').onclick = () => { tipsSeen = {}; writeStore('flipside_rush_tips_v1', tipsSeen); beginTutorial(); };
+  document.getElementById('tutorial-replay').onclick = () => { closeDialog(); gateStart(() => { tipsSeen = {}; writeStore('flipside_rush_tips_v1', tipsSeen); beginTutorial(); }); };
   document.getElementById('tutorial-skip').onclick = () => finishTutorial(true);
-  document.getElementById('daily-play').onclick = () => { audio(); goLandscape(); start(true, true); cv.focus({preventScroll:true}); };
+  document.getElementById('daily-play').onclick = () => { audio(); goLandscape(); gateStart(() => { start(true, true); cv.focus({preventScroll:true}); }); };
+  const rotateUp = document.getElementById('rotate-upright');
+  if (rotateUp) rotateUp.onclick = () => { settings.upright = true; writeStore('flipside_rush_settings_v1', settings); syncUprightSetting(); const go = pendingStart; pendingStart = null; closeDialog(); go?.(); cv.focus({preventScroll:true}); };
+  const uprightBox = document.getElementById('upright-setting');
+  if (uprightBox) { uprightBox.closest('label').hidden = !coarse.matches; uprightBox.onchange = () => { settings.upright = !uprightBox.checked; writeStore('flipside_rush_settings_v1', settings); }; }
+  syncUprightSetting();
   document.getElementById('daily-menu').onclick = () => { reset(); daily = false; state = 'menu'; syncUI(); cv.focus({preventScroll:true}); };
   document.getElementById('daily-share').onclick = async () => {
     const text = shareText();
@@ -1011,7 +1044,7 @@ function die(byCrush, hit = null) {
   sfx.die();
   // dailyN is the day this run started, so a run that crosses midnight counts for that day.
   if (daily&&!practice) { const r=dailyFor(dailyN); if (score > r.best) { r.best=score; r.stage=shownStage; newBest=score>0;
-      r.run = { score, progress, stage: shownStage, duration: Math.max(3, Math.round(runStats.real || 0)), sent: false }; if (!r.past) writeStore(DAILY_KEY,r); }
+      r.run = { score, progress, stage: shownStage, duration: Math.max(3, Math.round(runStats.real || 0)), upright: !!runStats.upright, sent: false }; if (!r.past) writeStore(DAILY_KEY,r); }
     if (MODE === 'game' && r.run && !r.run.sent) {
       let asked = false; try { asked = localStorage.getItem('flipside_rush_name_asked') === '1'; } catch (e) {}
       if (playerName()) submitBest(r);
@@ -1023,7 +1056,7 @@ function die(byCrush, hit = null) {
 }
 
 function start(skipLesson = false, isDaily = daily) {
-  reset();state='play';daily=isDaily;
+  reset();state='play';daily=isDaily;runStats.upright=vertical;
   if(daily){ dailyN=dailyNumber(); genSeed=dailySeed(dailyN,1); const r=dailyToday(); r.tries++; writeStore('flipside_rush_daily_eight_v1',r); }
   if(!lessonComplete&&!skipLesson&&!daily)beginTutorial();
   syncUI();applyAudioSettings();
@@ -1039,9 +1072,9 @@ function press(x, y) {
   if(openDialog)return;
   audio(); goLandscape();
   if(paused){setPaused(false);return;}
-  if (state === 'menu') start();
+  if (state === 'menu') gateStart(() => start());
   else if (state === 'play') buffer = 0.2;
-  else if (state === 'dead') {if(deadT>=0.22)start();else retryQueued=true;}
+  else if (state === 'dead') {if(deadT>=0.22)gateStart(() => start());else retryQueued=true;}
 }
 cv.addEventListener('pointerdown', e => { e.preventDefault(); press(e.clientX, e.clientY); });
 // Swallow every touch so the host app never reads a drag or swipe as "close" or "back".
@@ -1195,7 +1228,7 @@ function update(dt) {
     player.y = cBot - PS;
   } else if (state === 'dead') {
     deadT += dt;
-    if(retryQueued&&deadT>=0.22){start();return;}
+    if(retryQueued&&deadT>=0.22){retryQueued=false;gateStart(()=>start());return;}
   }
 
   const p = player;

@@ -25,6 +25,7 @@
   <label class="volume" for="effects-volume"><span>Sound effects <output id="effects-value">100%</output></span><input id="effects-volume" type="range" min="0" max="100" value="100"></label>
   <label class="row" for="motion-setting">Reduce motion and flashes<input id="motion-setting" type="checkbox"></label>
   <label class="row" for="tips-setting">First-time tips<input id="tips-setting" type="checkbox"></label>
+  <label class="row" for="upright-setting">Remind me to turn my phone sideways<input id="upright-setting" type="checkbox"></label>
   <small>Removes screen shake and warp flashes, and quiets background motion.</small>
   <div class="row"><button id="tutorial-replay">Replay tutorial</button><small>Starts a practice lesson.</small></div>
   <footer><button id="settings-close" class="primary">Done</button></footer>
@@ -39,6 +40,13 @@
 <section id="share-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden><div class="panel">
   <h1 id="share-title">Share your score</h1><p>Copy this and send it to a friend.</p><textarea id="share-box" readonly rows="5"></textarea>
   <footer><button id="share-copy">Copy</button><button id="share-close" class="primary">Done</button></footer>
+</div></section>
+<section id="rotate-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="rotate-title" aria-describedby="rotate-copy" hidden><div class="panel rotate">
+  <div class="rotate-phone" aria-hidden="true"></div>
+  <h1 id="rotate-title">Turn your phone sideways</h1>
+  <p id="rotate-copy">Flipside Rush plays best sideways. Your run starts as soon as you turn.</p>
+  <small>Upright works too, but you see less of the track ahead, so it is harder. Experienced players welcome.</small>
+  <footer><button id="rotate-upright">Play upright (harder)</button></footer>
 </div></section>
 <div id="notice" role="status" hidden></div>
 <script src="game.js"></script>

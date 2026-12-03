@@ -58,3 +58,11 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 #name-error{color:#ff9aa5;min-height:1.3em;font-size:13px;margin:6px 0 0}
 #daily button{white-space:nowrap}
 #daily .info{min-width:0}
+/* Turn-sideways card: a phone outline that tips over to landscape. */
+.panel.rotate{text-align:center}.panel.rotate footer{justify-content:center}
+.rotate-phone{width:42px;height:72px;margin:6px auto 18px;border:3px solid #9fe3ec;border-radius:9px;position:relative;animation:tip-sideways 2.4s ease-in-out infinite}
+.rotate-phone::after{content:"";position:absolute;left:50%;bottom:5px;width:10px;height:3px;margin-left:-5px;border-radius:2px;background:#9fe3ec}
+@keyframes tip-sideways{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.rotate-phone{animation:none;transform:rotate(-90deg)}}
+#board-list .name.has-tag{display:flex;align-items:center;gap:6px}#board-list .has-tag span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#board-list .upright-tag{flex:none;padding:1px 5px;border-radius:5px;background:#c58bff33;color:#e2c6ff;font-size:10px;font-weight:700;letter-spacing:.5px;vertical-align:1px}

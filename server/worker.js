@@ -1,7 +1,7 @@
 // Flipside Rush daily leaderboard: a Cloudflare Worker backed by a D1 database.
 //
 //   GET  /daily/:day?device=ID   today's top 50, the total, and this device's rank
-//   POST /daily/:day             { device, name, score, progress, stage, duration }
+//   POST /daily/:day             { device, name, score, progress, stage, duration, upright? }
 //
 // Scores are checked for plausibility (basic anti-cheat); each device keeps its best
 // score per day. Replay verification is planned before a public launch (see README).
@@ -35,20 +35,20 @@ function cleanName(raw) {
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 async function standing(db, day, device) {
-  const top = (await db.prepare('SELECT name, score, stage, device FROM scores WHERE day = ? ORDER BY score DESC, updated ASC LIMIT ?')
+  const top = (await db.prepare('SELECT name, score, stage, upright, device FROM scores WHERE day = ? ORDER BY score DESC, updated ASC LIMIT ?')
     .bind(day, TOP_N).all()).results;
   const total = (await db.prepare('SELECT COUNT(*) AS n FROM scores WHERE day = ?').bind(day).first()).n;
   let me = null;
   if (device) {
-    const row = await db.prepare('SELECT score, stage, updated, name FROM scores WHERE day = ? AND device = ?').bind(day, device).first();
+    const row = await db.prepare('SELECT score, stage, upright, updated, name FROM scores WHERE day = ? AND device = ?').bind(day, device).first();
     if (row) {
       const ahead = (await db.prepare('SELECT COUNT(*) AS n FROM scores WHERE day = ? AND (score > ? OR (score = ? AND updated < ?))')
         .bind(day, row.score, row.score, row.updated).first()).n;
-      me = { rank: ahead + 1, score: row.score, stage: row.stage, name: row.name };
+      me = { rank: ahead + 1, score: row.score, stage: row.stage, upright: !!row.upright, name: row.name };
     }
   }
   // Devices are never sent back; each row only says whether it is the asking device.
-  return { day, total, top: top.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, stage: r.stage, me: !!device && r.device === device })), me };
+  return { day, total, top: top.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, stage: r.stage, upright: !!r.upright, me: !!device && r.device === device })), me };
 }
 
 async function submit(request, env, day, origin) {
@@ -58,6 +58,9 @@ async function submit(request, env, day, origin) {
   const name = cleanName(b.name);
   if (!name) return reply({ error: 'name', message: 'Use 2-16 letters, numbers, spaces, . _ or -, and keep it friendly.' }, 400, origin);
   const { device, score, progress, stage, duration } = b;
+  // Played upright (portrait) the whole run: harder, shown with a badge. Optional for older clients.
+  if (b.upright !== undefined && typeof b.upright !== 'boolean') return reply({ error: 'fields' }, 400, origin);
+  const upright = b.upright === true ? 1 : 0;
   if (typeof device !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(device)) return reply({ error: 'device' }, 400, origin);
   if (!isInt(score, 1, 100000) || !isInt(progress, 1, 20000) || !isInt(stage, 1, 500) || typeof duration !== 'number' || !(duration >= 3 && duration <= 14400))
     return reply({ error: 'fields' }, 400, origin);
@@ -67,13 +70,14 @@ async function submit(request, env, day, origin) {
     return reply({ error: 'implausible' }, 422, origin);
   const prev = await env.DB.prepare('SELECT submits FROM scores WHERE day = ? AND device = ?').bind(day, device).first();
   if (prev && prev.submits >= MAX_SUBMITS_PER_DAY) return reply({ error: 'limit', message: 'Daily submission limit reached.' }, 429, origin);
-  await env.DB.prepare(`INSERT INTO scores (day, device, name, score, stage, progress, submits, updated) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+  await env.DB.prepare(`INSERT INTO scores (day, device, name, score, stage, progress, upright, submits, updated) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
     ON CONFLICT(day, device) DO UPDATE SET name = excluded.name, submits = submits + 1,
       score    = CASE WHEN excluded.score > score THEN excluded.score    ELSE score    END,
       stage    = CASE WHEN excluded.score > score THEN excluded.stage    ELSE stage    END,
       progress = CASE WHEN excluded.score > score THEN excluded.progress ELSE progress END,
+      upright  = CASE WHEN excluded.score > score THEN excluded.upright  ELSE upright  END,
       updated  = CASE WHEN excluded.score > score THEN excluded.updated  ELSE updated  END`)
-    .bind(day, device, name, score, stage, progress, Date.now()).run();
+    .bind(day, device, name, score, stage, progress, upright, Date.now()).run();
   return reply(await standing(env.DB, day, device), 200, origin);
 }
 

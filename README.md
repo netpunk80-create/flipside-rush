@@ -11,7 +11,7 @@ Sky Ruins now has a softer blue sky, quieter clouds and temple scenery, and gold
 ## How to play
 
 - **Tap, click, or press Space** to flip gravity. You can only flip while touching the floor or ceiling.
-- **Play either way on phones.** Sideways, the track runs left to right and you flip between floor and ceiling. Upright, it turns into a vertical game: you ride near the top, obstacles rise toward you, and you flip between the left and right walls. Same courses, same difficulty; turning the phone mid-run pauses.
+- **Play either way on phones.** Sideways, the track runs left to right and you flip between floor and ceiling. Upright, it turns into a vertical game: you ride near the top, obstacles rise toward you, and you flip between the left and right walls. Same courses, but upright is harder: you see less of the track ahead. New players holding the phone upright are asked to turn it sideways before a run (the run starts as soon as they turn); **Play upright (harder)** skips that from then on, and Settings can bring the reminder back. A run played upright the whole way earns an **UPRIGHT** badge on the daily leaderboard and counts toward the **Standing tall** goal (reach Deep Sea upright, Violet trail). Turning the phone mid-run pauses, and turning sideways drops the upright credit for that run.
 - **Walls** block one side. Be on the other side when they reach you.
 - **Floating blocks** only hurt you while you are mid-flip.
 - **Switching walls** (dashed outline) jump to the other side just before they reach you. Watch the ghost outline.
