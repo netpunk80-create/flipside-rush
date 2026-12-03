@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Flipside Duel</title>
+<meta name="description" content="A neon artillery duel. You and the computer fire at the same moment, and you can flip gravity to bend your shot in flight.">
+<link rel="icon" href="../img/icon.svg?v=brand2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png?v=brand2">
+<link rel="stylesheet" href="duel.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Flipside Duel battlefield. Drag back and release to fire. Hold while your shell flies to flip gravity."></canvas>
+
+<nav class="corner">
+  <button id="pause-btn" aria-label="Pause and open menu">Menu</button>
+  <button id="sound-btn" aria-pressed="false">Sound on</button>
+</nav>
+
+<section id="menu" class="veil" role="dialog" aria-modal="true" aria-labelledby="menu-title"><div class="panel cols">
+  <div class="info">
+  <h1 id="menu-title">Flipside Duel</h1>
+  <p>An artillery duel with a twist. You and the computer fire <b>at the same moment</b>, and you can bend your shot in flight.</p>
+  <ul class="how">
+    <li><b>Aim:</b> drag back from anywhere and let go, like a slingshot.</li>
+    <li><b>Flip:</b> while your shell flies, hold to reverse gravity. Energy is limited.</li>
+    <li><b>Wind</b> changes every round. Check it before you shoot.</li>
+    <li>You have 15 seconds to aim. The computer is aiming too.</li>
+  </ul>
+  <p class="keys">Keyboard: arrows to aim, Space to fire, hold Space to flip.</p>
+  </div>
+  <div class="actions">
+  <div class="diff" role="radiogroup" aria-label="Difficulty">
+    <button data-diff="easy" role="radio">Easy</button>
+    <button data-diff="normal" role="radio">Normal</button>
+    <button data-diff="hard" role="radio">Hard</button>
+  </div>
+  <p id="record" class="record"></p>
+  <p id="rotate-note" class="note" hidden>Turn your phone sideways for a bigger battlefield.</p>
+  <footer><button id="play" class="primary">Play</button></footer>
+  </div>
+</div></section>
+
+<section id="pause" class="veil" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="panel">
+  <h1 id="pause-title">Paused</h1>
+  <footer>
+    <button id="to-menu">Main menu</button>
+    <button id="restart">Restart match</button>
+    <button id="resume" class="primary">Resume</button>
+  </footer>
+</div></section>
+
+<section id="end" class="veil" role="dialog" aria-modal="true" aria-labelledby="end-title" hidden><div class="panel">
+  <h1 id="end-title">You win</h1>
+  <p id="end-text"></p>
+  <p id="end-record" class="record"></p>
+  <footer>
+    <button id="end-menu">Change difficulty</button>
+    <button id="rematch" class="primary">Rematch</button>
+  </footer>
+</div></section>
+
+<script src="duel.js"></script>
+</body>
+</html>
