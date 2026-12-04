@@ -4,6 +4,12 @@ A one-tap gravity-flip runner with ten worlds, ending in Nightmare. Flip between
 
 **Play it:** https://netpunk80-create.github.io/flipside-rush/
 
+## Flipside Duel (new standalone game)
+
+A neon artillery duel against the computer, in `duel/`. Drag back and let go to fire like a slingshot. You and the computer fire at the same moment. While your shell flies, hold to flip gravity (limited energy) to lift it over hills or stretch its range. Wind changes each round, craters reshape the ground, and the computer gets more accurate as a match goes on. Easy, Normal, and Hard; works on phones and PC.
+
+**Play it:** https://netpunk80-create.github.io/flipside-rush/duel/ (after this is merged to `main`). The folder is self-contained apart from sharing the site icon.
+
 ## Concealed Jungle dart launchers
 
 Jungle's recessed stone idols now hide a visible blowpipe among leaves and weathered carvings. The opening glows amber while targeting, a clearer dashed lane shows the shot direction, and a small breath puff accompanies firing. Darts have an ivory tip, dark-edged shaft, and red tail feathers. Reduced motion keeps the warning steady.
