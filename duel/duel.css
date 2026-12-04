@@ -35,7 +35,7 @@ button:focus-visible{outline:2px solid #96efff;outline-offset:3px}
 @media (max-height:520px) and (orientation:landscape){
   .panel.cols{width:min(780px,100%);display:grid;grid-template-columns:1.5fr 1fr;gap:22px;align-items:end}
   .cols .diff{margin-top:0}.cols .diff:not(.side){flex-direction:column}.cols .side{margin-bottom:8px}
-  .cols footer{margin-top:8px}.cols footer .primary{width:100%}
+  .cols footer{margin-top:8px;flex-wrap:nowrap}.cols footer button{flex:1;min-width:0}
   .panel{padding:14px 20px;max-height:96dvh}.panel h1{font-size:20px;margin-bottom:6px}.panel h1::before{margin-bottom:8px}
   .panel p,.how{font-size:14px;line-height:1.4}.how li{margin:2px 0}.panel p{margin:4px 0 8px}
   .cols .diff button{min-height:38px;padding:6px}.record{margin:6px 0!important}

@@ -89,6 +89,7 @@ let round = 1, wind = 0, timer = AIM_TIME, lastTick = 0;
 let shells = [], parts = [], rings = [], texts = [];
 let shake = 0, flipHeld = false, aiPlan = null, settleT = 0, overT = 0, thinkT = 0, acc = 0;
 let lastMark = null, drag = null, paused = false;
+let practice = false, banner = null; // practice: no timer, full arc, computer is a still target
 let ghost = null, path = [], lastShot = null; // last shot's path and its angle/power
 let stars = [], ridge = [];
 
@@ -197,7 +198,8 @@ function planAI() {
 }
 
 // ---- Match flow ----
-function newMatch() {
+function newMatch(prac) {
+  if (typeof prac === 'boolean') practice = prac;
   genTerrain(); placeTanks();
   for (const t of tanks) { t.hp = 100; t.shown = 100; }
   tanks[0].angle = tanks[0].shownAngle = facing(0); tanks[0].power = 620;
@@ -206,17 +208,27 @@ function newMatch() {
   showPanel(null); paused = false; startRound();
   cv.focus();
 }
+// Practice: after the target (or you) is destroyed, build a fresh field and keep going.
+function practiceReset() {
+  const won = tanks[1].hp <= 0;
+  banner = { txt: won ? 'Target destroyed in ' + round + ' shot' + (round > 1 ? 's' : '') : 'You blew yourself up. New field', life: 2.5, color: won ? GOLD : PINK };
+  if (won) sfx.win();
+  genTerrain(); placeTanks();
+  for (const t of tanks) { t.hp = 100; t.shown = 100; }
+  tanks[1].angle = tanks[1].shownAngle = facing(1);
+  lastMark = null; ghost = null; round = 1; startRound();
+}
 function startRound() {
   wind = (Math.random() * 2 - 1) * MAX_WIND * Math.min(1, 0.4 + round * 0.12);
   timer = AIM_TIME; lastTick = Math.ceil(timer); mode = 'aim'; flipHeld = false; drag = null;
-  planAI();
+  if (!practice) planAI();
 }
 function fire() {
   if (mode !== 'aim') return;
   const p = tanks[0];
   lastShot = { a: elev(p.angle), pct: powerPct(p.power) }; path = []; ghost = null;
-  shells = [makeShell(0, p.angle, p.power, null), makeShell(1, aiPlan.a, aiPlan.v, aiPlan.f)];
-  tanks[1].angle = tanks[1].shownAngle = aiPlan.a;
+  shells = [makeShell(0, p.angle, p.power, null)];
+  if (!practice) { shells.push(makeShell(1, aiPlan.a, aiPlan.v, aiPlan.f)); tanks[1].angle = tanks[1].shownAngle = aiPlan.a; }
   mode = 'flight'; flipHeld = false; drag = null; acc = 0;
   for (const s of shells) burst(s.x, s.y, tanks[s.owner].color, 10, 160);
   sfx.fire();
@@ -267,8 +279,8 @@ function recordText() {
 function update(dt) {
   thinkT += dt;
   if (mode === 'aim') {
-    timer -= dt;
-    tanks[1].shownAngle = facing(1) + Math.sin(thinkT * 1.3) * 0.35 + Math.sin(thinkT * 3.1) * 0.08;
+    if (!practice) timer -= dt;
+    if (!practice) tanks[1].shownAngle = facing(1) + Math.sin(thinkT * 1.3) * 0.35 + Math.sin(thinkT * 3.1) * 0.08;
     const c = Math.ceil(timer);
     if (c < lastTick) { lastTick = c; if (c <= 3 && c > 0) sfx.tick(); }
     if (timer <= 0) fire();
@@ -311,7 +323,8 @@ function update(dt) {
   if (mode === 'settle') {
     settleT += dt;
     if (settleT > 1.1 && settled) {
-      if (tanks[0].hp <= 0 || tanks[1].hp <= 0) endMatch();
+      if (practice && (tanks[0].hp <= 0 || tanks[1].hp <= 0)) practiceReset();
+      else if (tanks[0].hp <= 0 || tanks[1].hp <= 0) endMatch();
       else { round++; startRound(); }
     }
   }
@@ -323,6 +336,7 @@ function update(dt) {
   for (const p of parts) { p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
   parts = parts.filter(p => p.life > 0);
   for (const r of rings) r.life -= dt; rings = rings.filter(r => r.life > 0);
+  if (banner && (banner.life -= dt) <= 0) banner = null;
   for (const t of texts) { t.life -= dt; t.y -= 40 * dt; } texts = texts.filter(t => t.life > 0);
   shake = Math.max(0, shake - dt * 40);
 }
@@ -379,6 +393,7 @@ function draw() {
 
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawHUD();
+  drawBanner(clamp(Math.min(cw / 55, ch / 26), 12, 20));
 }
 function drawSun() {
   const sx = W * 0.5, sy = H * 0.46, r = 150;
@@ -439,7 +454,27 @@ function drawTank(t, i) {
   cx.restore();
 }
 function drawPreview() {
-  const p = tanks[0], m = muzzle(p, p.angle);
+  const p = tanks[0];
+  if (practice) { // exact path, wind included, to where it lands
+    const s = makeShell(0, p.angle, p.power, null);
+    cx.fillStyle = CYAN; cx.globalAlpha = 0.75;
+    for (let n = 1; n < 2400; n++) {
+      stepShell(s, false);
+      const h = hitTest(s);
+      if (h) {
+        if (h.kind !== 'out') {
+          cx.globalAlpha = 1; cx.strokeStyle = GOLD; cx.lineWidth = 3; cx.beginPath();
+          cx.arc(s.x, s.y, BLAST_R, 0, 7); cx.globalAlpha = 0.35; cx.stroke(); cx.globalAlpha = 1;
+          cx.beginPath(); cx.moveTo(s.x - 9, s.y - 9); cx.lineTo(s.x + 9, s.y + 9); cx.moveTo(s.x + 9, s.y - 9); cx.lineTo(s.x - 9, s.y + 9); cx.stroke();
+        }
+        break;
+      }
+      if (n % 5 === 0) { cx.beginPath(); cx.arc(s.x, s.y, 3, 0, 7); cx.fill(); }
+    }
+    cx.globalAlpha = 1;
+    return;
+  }
+  const m = muzzle(p, p.angle);
   let x = m.x, y = m.y, vx = Math.cos(p.angle) * p.power, vy = -Math.sin(p.angle) * p.power;
   cx.fillStyle = CYAN;
   for (let i = 1; i <= 14; i++) {
@@ -465,6 +500,14 @@ function drawShell(s) {
   cx.globalAlpha = 1; cx.fillStyle = '#fff';
   cx.beginPath(); cx.arc(s.x, s.y, 5, 0, 7); cx.fill();
 }
+function drawBanner(f) {
+  if (!banner) return;
+  cx.globalAlpha = Math.min(1, banner.life * 2); cx.textAlign = 'center';
+  cx.font = '800 ' + Math.round(f * 1.6) + 'px system-ui,sans-serif';
+  cx.lineWidth = 5; cx.strokeStyle = 'rgba(5,6,15,.8)'; cx.lineJoin = 'round';
+  cx.strokeText(banner.txt, cw / 2, ch * 0.32); cx.fillStyle = banner.color; cx.fillText(banner.txt, cw / 2, ch * 0.32);
+  cx.globalAlpha = 1;
+}
 function drawHUD() {
   const f = clamp(Math.min(cw / 55, ch / 26), 12, 20), pad = Math.max(10, f * 0.7);
   const barW = clamp(cw * 0.24, 110, 300), barH = Math.max(8, f * 0.55);
@@ -481,14 +524,14 @@ function drawHUD() {
     const w = barW * clamp(t.shown / 100, 0, 1);
     cx.fillStyle = color; cx.fillRect(right ? x + barW - w : x, y, w, barH);
   };
-  const lxb = pad + (cw > ch ? ox * 0.3 : 0), rxb = cw - pad - barW - (cw > ch ? ox * 0.3 : 0), cpu = 'CPU ' + DIFF[diff].label.toUpperCase();
+  const lxb = pad + (cw > ch ? ox * 0.3 : 0), rxb = cw - pad - barW - (cw > ch ? ox * 0.3 : 0), cpu = practice ? 'TARGET' : 'CPU ' + DIFF[diff].label.toUpperCase();
   if (side === 'left') { bar(lxb, 'YOU', tanks[0], CYAN, false); bar(rxb, cpu, tanks[1], PINK, true); }
   else { bar(lxb, cpu, tanks[1], PINK, false); bar(rxb, 'YOU', tanks[0], CYAN, true); }
 
   // Wind and round, top center
   const mx = cw / 2;
   cx.textAlign = 'center'; cx.fillStyle = '#a5bccb'; cx.font = '700 ' + f * 0.7 + 'px system-ui,sans-serif';
-  cx.fillText('ROUND ' + round + '   WIND ' + Math.round(Math.abs(wind) / 10), mx, pad + f * 0.75);
+  cx.fillText((practice ? 'PRACTICE  SHOT ' : 'ROUND ') + round + '   WIND ' + Math.round(Math.abs(wind) / 10), mx, pad + f * 0.75);
   const aw = f * 5 * Math.abs(wind) / MAX_WIND, ay = pad + f * 1.45, dir = Math.sign(wind) || 1;
   cx.strokeStyle = '#eafaff'; cx.lineWidth = 3; cx.lineCap = 'round';
   cx.beginPath(); cx.moveTo(mx - aw * dir, ay); cx.lineTo(mx + aw * dir, ay);
@@ -497,7 +540,7 @@ function drawHUD() {
   if (aw <= 2) { cx.fillStyle = '#eafaff'; cx.beginPath(); cx.arc(mx, ay, 3, 0, 7); cx.fill(); }
 
   // Aim timer
-  if (mode === 'aim') {
+  if (mode === 'aim' && !practice) {
     const tw = f * 9, ty = pad + f * 2.2, frac = clamp(timer / AIM_TIME, 0, 1);
     cx.fillStyle = '#ffffff18'; cx.fillRect(mx - tw / 2, ty, tw, 5);
     cx.fillStyle = timer < 5 ? GOLD : '#eafaff'; cx.fillRect(mx - tw / 2, ty, tw * frac, 5);
@@ -518,9 +561,9 @@ function drawHUD() {
       if (last) { cx.font = '700 ' + small + 'px system-ui,sans-serif'; cx.globalAlpha = 0.75; cx.strokeText(last, x, y - big * 1.05); cx.fillStyle = '#eafaff'; cx.fillText(last, x, y - big * 1.05); cx.globalAlpha = 1; }
     } else {
       const sx = ox + p.x * sc, sy = oy + (p.y + 34) * sc;
-      cx.font = '700 ' + f * 0.75 + 'px system-ui,sans-serif'; cx.fillStyle = CYAN;
-      cx.fillText(now, sx, sy + f * 0.6);
-      if (last) { cx.globalAlpha = 0.6; cx.font = '600 ' + f * 0.65 + 'px system-ui,sans-serif'; cx.fillText(last, sx, sy + f * 1.45); cx.globalAlpha = 1; }
+      cx.font = '800 ' + f * 1.05 + 'px system-ui,sans-serif'; cx.fillStyle = CYAN;
+      cx.fillText(now, sx, sy + f * 0.8);
+      if (last) { cx.globalAlpha = 0.7; cx.font = '700 ' + f * 0.85 + 'px system-ui,sans-serif'; cx.fillText(last, sx, sy + f * 1.85); cx.globalAlpha = 1; }
     }
   }
   // Slingshot band
@@ -543,7 +586,7 @@ function drawHUD() {
   cx.textAlign = 'center'; cx.font = '700 ' + f * 0.8 + 'px system-ui,sans-serif';
   if (mode === 'aim') {
     cx.fillStyle = '#eafaff';
-    cx.fillText(drag ? 'Let go to fire' : (coarse ? 'Drag back and let go to fire' : 'Drag back and let go, or arrows + Space'), mx, by);
+    cx.fillText(drag ? 'Let go to fire' : practice ? 'Practice: no timer. Take your time' : (coarse ? 'Drag back and let go to fire' : 'Drag back and let go, or arrows + Space'), mx, by);
   } else if (mode === 'flight') {
     const s = shells[0];
     if (s && !s.done) {
@@ -641,9 +684,10 @@ function refreshMenu() {
 document.querySelectorAll('.side button').forEach(b => b.addEventListener('click', () => { side = b.dataset.side; store.side = side; save(); refreshMenu(); placeTanks(); tanks[0].angle = facing(0); tanks[1].angle = tanks[1].shownAngle = facing(1); }));
 document.querySelectorAll('.diff:not(.side) button').forEach(b => b.addEventListener('click', () => { diff = b.dataset.diff; store.diff = diff; save(); refreshMenu(); }));
 const on = (id, fn) => document.getElementById(id).addEventListener('click', () => { sfx.resume(); fn(); });
-on('play', newMatch);
-on('rematch', newMatch);
-on('restart', newMatch);
+on('play', () => newMatch(false));
+on('practice', () => newMatch(true));
+on('rematch', () => newMatch());
+on('restart', () => newMatch());
 on('resume', resume);
 on('to-menu', toMenu);
 on('end-menu', toMenu);
@@ -658,5 +702,5 @@ resize(); initStars(); genTerrain(); placeTanks(); refreshMenu(); paintSound();
 requestAnimationFrame(frame);
 
 // Small hook for automated checks.
-window.__duel = { aiTest(d, r) { const od = diff, orr = round; diff = d; round = r; planAI(); const h = simulate(1, aiPlan.a, aiPlan.v, aiPlan.f); diff = od; round = orr; return Math.hypot(h.x - tanks[0].x, h.y - tanks[0].y); }, simulate: (a, v) => simulate(0, a * D2R, v, null), get state() { return { mode, round, wind, hp: tanks.map(t => t.hp), aiPlan }; } };
+window.__duel = { setAim(a, v) { tanks[0].angle = a * D2R; tanks[0].power = v; }, findHit() { for (let a = 5; a < 175; a++) for (let v = MIN_V; v <= MAX_V; v += 5) { const h = simulate(0, a * D2R, v, null); if (h.kind === 'tank' && h.tank === 1) return [a, v]; } return null; }, aiTest(d, r) { const od = diff, orr = round; diff = d; round = r; planAI(); const h = simulate(1, aiPlan.a, aiPlan.v, aiPlan.f); diff = od; round = orr; return Math.hypot(h.x - tanks[0].x, h.y - tanks[0].y); }, simulate: (a, v) => simulate(0, a * D2R, v, null), get state() { return { mode, round, wind, hp: tanks.map(t => t.hp), aiPlan }; } };
 })();
