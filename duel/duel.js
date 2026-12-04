@@ -82,6 +82,9 @@ const tanks = [
   { x: 0, y: 0, hp: 100, shown: 100, color: PINK, angle: 135 * D2R, power: 620, shownAngle: 135 * D2R, vy: 0, fall0: null },
 ];
 let mode = 'menu', diff = DIFF[store.diff] ? store.diff : 'normal';
+let side = store.side === 'right' ? 'right' : 'left'; // which side the player's tank is on
+const facing = i => (i === 0) === (side === 'left') ? 45 * D2R : 135 * D2R; // starting barrel angle for tank i
+const elev = a => Math.round((side === 'left' ? a : Math.PI - a) / D2R); // player's angle, measured from the side they face
 let round = 1, wind = 0, timer = AIM_TIME, lastTick = 0;
 let shells = [], parts = [], rings = [], texts = [];
 let shake = 0, flipHeld = false, aiPlan = null, settleT = 0, overT = 0, thinkT = 0, acc = 0;
@@ -129,8 +132,9 @@ function crater(x, y, r) {
   }
 }
 function placeTanks() {
-  tanks[0].x = W * (0.08 + Math.random() * 0.06);
-  tanks[1].x = W * (0.92 - Math.random() * 0.06);
+  const lx = W * (0.08 + Math.random() * 0.06), rx = W * (0.92 - Math.random() * 0.06);
+  tanks[0].x = side === 'left' ? lx : rx;
+  tanks[1].x = side === 'left' ? rx : lx;
   for (const t of tanks) { flatten(t.x, 34); t.y = ground(t.x); t.vy = 0; t.fall0 = null; }
 }
 
@@ -182,21 +186,22 @@ function planAI() {
     if (f != null) s += 4;
     if (s < best.score) best = { score: s, a, v, f };
   };
-  for (const f of flips) for (let a = 92; a <= 172; a += 3) for (let v = MIN_V; v <= MAX_V; v += 30) evalShot(a, v, f);
+  const a0 = tg.x < me.x ? 92 : 8;
+  for (const f of flips) for (let a = a0; a <= a0 + 80; a += 3) for (let v = MIN_V; v <= MAX_V; v += 30) evalShot(a, v, f);
   const b = best;
   for (let a = b.a - 3; a <= b.a + 3; a += 0.5) for (let v = b.v - 30; v <= b.v + 30; v += 5) if (v >= MIN_V && v <= MAX_V) evalShot(a, v, b.f);
   const k = Math.max(0.35, Math.pow(0.82, round - 1));
   const a = best.a + gauss() * d.ang * k;
   const v = clamp(best.v * (1 + gauss() * d.pow * k), MIN_V, MAX_V);
-  aiPlan = { a: clamp(a, 92, 178) * D2R, v, f: best.f };
+  aiPlan = { a: (tg.x < me.x ? clamp(a, 92, 178) : clamp(a, 2, 88)) * D2R, v, f: best.f };
 }
 
 // ---- Match flow ----
 function newMatch() {
   genTerrain(); placeTanks();
   for (const t of tanks) { t.hp = 100; t.shown = 100; }
-  tanks[0].angle = tanks[0].shownAngle = 45 * D2R; tanks[0].power = 620;
-  tanks[1].angle = tanks[1].shownAngle = 135 * D2R;
+  tanks[0].angle = tanks[0].shownAngle = facing(0); tanks[0].power = 620;
+  tanks[1].angle = tanks[1].shownAngle = facing(1);
   round = 1; shells = []; parts = []; rings = []; texts = []; lastMark = null; ghost = null; path = []; lastShot = null;
   showPanel(null); paused = false; startRound();
   cv.focus();
@@ -209,7 +214,7 @@ function startRound() {
 function fire() {
   if (mode !== 'aim') return;
   const p = tanks[0];
-  lastShot = { a: Math.round(p.angle / D2R), pct: powerPct(p.power) }; path = []; ghost = null;
+  lastShot = { a: elev(p.angle), pct: powerPct(p.power) }; path = []; ghost = null;
   shells = [makeShell(0, p.angle, p.power, null), makeShell(1, aiPlan.a, aiPlan.v, aiPlan.f)];
   tanks[1].angle = tanks[1].shownAngle = aiPlan.a;
   mode = 'flight'; flipHeld = false; drag = null; acc = 0;
@@ -263,7 +268,7 @@ function update(dt) {
   thinkT += dt;
   if (mode === 'aim') {
     timer -= dt;
-    tanks[1].shownAngle = 135 * D2R + Math.sin(thinkT * 1.3) * 0.35 + Math.sin(thinkT * 3.1) * 0.08;
+    tanks[1].shownAngle = facing(1) + Math.sin(thinkT * 1.3) * 0.35 + Math.sin(thinkT * 3.1) * 0.08;
     const c = Math.ceil(timer);
     if (c < lastTick) { lastTick = c; if (c <= 3 && c > 0) sfx.tick(); }
     if (timer <= 0) fire();
@@ -476,8 +481,9 @@ function drawHUD() {
     const w = barW * clamp(t.shown / 100, 0, 1);
     cx.fillStyle = color; cx.fillRect(right ? x + barW - w : x, y, w, barH);
   };
-  bar(pad + (cw > ch ? ox * 0.3 : 0), 'YOU', tanks[0], CYAN, false);
-  bar(cw - pad - barW - (cw > ch ? ox * 0.3 : 0), 'CPU ' + DIFF[diff].label.toUpperCase(), tanks[1], PINK, true);
+  const lxb = pad + (cw > ch ? ox * 0.3 : 0), rxb = cw - pad - barW - (cw > ch ? ox * 0.3 : 0), cpu = 'CPU ' + DIFF[diff].label.toUpperCase();
+  if (side === 'left') { bar(lxb, 'YOU', tanks[0], CYAN, false); bar(rxb, cpu, tanks[1], PINK, true); }
+  else { bar(lxb, cpu, tanks[1], PINK, false); bar(rxb, 'YOU', tanks[0], CYAN, true); }
 
   // Wind and round, top center
   const mx = cw / 2;
@@ -497,12 +503,25 @@ function drawHUD() {
     cx.fillStyle = timer < 5 ? GOLD : '#eafaff'; cx.fillRect(mx - tw / 2, ty, tw * frac, 5);
   }
 
-  // Aim readout next to the player's tank
+  // Aim readout: large and above the finger while dragging, small under the tank otherwise
   if (mode === 'aim') {
-    const p = tanks[0], sx = ox + p.x * sc, sy = oy + (p.y + 34) * sc;
-    cx.font = '700 ' + f * 0.75 + 'px system-ui,sans-serif'; cx.textAlign = 'center'; cx.fillStyle = CYAN;
-    cx.fillText(Math.round(p.angle / D2R) + '°  ' + powerPct(p.power) + '%', sx, sy + f * 0.6);
-    if (lastShot) { cx.globalAlpha = 0.6; cx.font = '600 ' + f * 0.65 + 'px system-ui,sans-serif'; cx.fillText('last ' + lastShot.a + '°  ' + lastShot.pct + '%', sx, sy + f * 1.45); cx.globalAlpha = 1; }
+    const p = tanks[0], now = elev(p.angle) + '°  ' + powerPct(p.power) + '%';
+    const last = lastShot ? 'last ' + lastShot.a + '°  ' + lastShot.pct + '%' : '';
+    cx.textAlign = 'center';
+    if (drag) {
+      const big = Math.round(f * 2), small = Math.round(f * 0.9), lift = coarse ? 70 : 34;
+      const x = clamp(drag.x, big * 3, cw - big * 3);
+      const y = Math.max(pad + big + (last ? small * 1.5 : 0), drag.y - lift);
+      cx.font = '800 ' + big + 'px system-ui,sans-serif';
+      cx.lineWidth = 5; cx.strokeStyle = 'rgba(5,6,15,.8)'; cx.lineJoin = 'round';
+      cx.strokeText(now, x, y); cx.fillStyle = CYAN; cx.fillText(now, x, y);
+      if (last) { cx.font = '700 ' + small + 'px system-ui,sans-serif'; cx.globalAlpha = 0.75; cx.strokeText(last, x, y - big * 1.05); cx.fillStyle = '#eafaff'; cx.fillText(last, x, y - big * 1.05); cx.globalAlpha = 1; }
+    } else {
+      const sx = ox + p.x * sc, sy = oy + (p.y + 34) * sc;
+      cx.font = '700 ' + f * 0.75 + 'px system-ui,sans-serif'; cx.fillStyle = CYAN;
+      cx.fillText(now, sx, sy + f * 0.6);
+      if (last) { cx.globalAlpha = 0.6; cx.font = '600 ' + f * 0.65 + 'px system-ui,sans-serif'; cx.fillText(last, sx, sy + f * 1.45); cx.globalAlpha = 1; }
+    }
   }
   // Slingshot band
   if (drag && mode === 'aim') {
@@ -548,8 +567,7 @@ function frame(now) {
 }
 
 // ---- Input ----
-// Full power needs a long drag (about a third of the screen diagonal), so small finger moves change little.
-function maxDrag() { return clamp(Math.hypot(cw, ch) * 0.36, 200, 420); }
+function maxDrag() { return clamp(Math.min(cw, ch) * 0.38, 110, 320); }
 function powerPct(v) { return Math.round((v - MIN_V) / (MAX_V - MIN_V) * 100); }
 function applyDrag() {
   const p = tanks[0], dx = drag.sx - drag.x, dyUp = drag.y - drag.sy, len = Math.hypot(dx, dyUp);
@@ -616,10 +634,12 @@ function pause() { paused = true; flipHeld = false; drag = null; showPanel('paus
 function resume() { paused = false; showPanel(null); last = performance.now(); cv.focus(); }
 function toMenu() { paused = false; mode = 'menu'; shells = []; refreshMenu(); showPanel('menu'); }
 function refreshMenu() {
-  document.querySelectorAll('.diff button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.diff === diff)));
+  document.querySelectorAll('.side button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.side === side)));
+  document.querySelectorAll('.diff:not(.side) button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.diff === diff)));
   document.getElementById('record').textContent = recordText();
 }
-document.querySelectorAll('.diff button').forEach(b => b.addEventListener('click', () => { diff = b.dataset.diff; store.diff = diff; save(); refreshMenu(); }));
+document.querySelectorAll('.side button').forEach(b => b.addEventListener('click', () => { side = b.dataset.side; store.side = side; save(); refreshMenu(); placeTanks(); tanks[0].angle = facing(0); tanks[1].angle = tanks[1].shownAngle = facing(1); }));
+document.querySelectorAll('.diff:not(.side) button').forEach(b => b.addEventListener('click', () => { diff = b.dataset.diff; store.diff = diff; save(); refreshMenu(); }));
 const on = (id, fn) => document.getElementById(id).addEventListener('click', () => { sfx.resume(); fn(); });
 on('play', newMatch);
 on('rematch', newMatch);
