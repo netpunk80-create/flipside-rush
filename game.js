@@ -456,12 +456,19 @@ function gateStart(go) {
   document.getElementById('rotate-panel').hidden = false; syncUI();
   document.getElementById('rotate-upright').focus({preventScroll:true});
 }
-const narrowBar = matchMedia('(max-width: 450px)');
+const narrowBar = matchMedia('(max-width: 450px)'), shortLandscape = matchMedia('(orientation: landscape) and (max-height: 520px)'), INVITE_AT = 0.5;   // seconds after dying before the feedback invitation shows
 narrowBar.addEventListener?.('change', () => syncUI());
 function syncUI() {
   const ia = document.getElementById('inapp'); if (ia) ia.hidden = !(inAppBrowser && MODE === 'game' && state === 'menu' && !inAppDismissed && !openDialog);
   document.getElementById('pause-button').hidden = state !== 'play';
-  const fb = document.getElementById('feedback-open'); if (fb) { fb.textContent = narrowBar.matches ? '\u{1F4AC}' : 'Feedback'; fb.hidden = state === 'play' || MODE !== 'game'; fb.classList.toggle('attention', state === 'dead'); }
+  const fb = document.getElementById('feedback-open'); if (fb) { fb.textContent = narrowBar.matches ? '\u{1F4AC}' : 'Feedback'; fb.hidden = state === 'play' || MODE !== 'game'; }
+  // After every death, a big invitation sits just under TAP TO RETRY (it appears once the end screen has settled).
+  const inv = document.getElementById('feedback-invite');
+  if (inv) {
+    inv.hidden = !(MODE === 'game' && state === 'dead' && deadT >= INVITE_AT && !openDialog && !tutorial);
+    if (!inv.hidden) {   // short sideways phones: CSS tucks it into the bottom-left corner instead
+      const sc = vertical ? uiScale : scale; inv.style.top = shortLandscape.matches ? '' : Math.round(innerHeight / 2 + (H / 2 + 112 - CY) * sc + 22 + inv.offsetHeight / 2) + 'px'; inv.classList.toggle('calm', settings.reducedMotion); }
+  }
   // Narrow phones: Sound and Feedback show as icons so the toolbar fits (their aria-labels keep the full names).
   const sound = document.getElementById('sound-button'); sound.textContent = narrowBar.matches ? (muted ? '\u{1F507}' : '\u{1F50A}') : muted ? 'Sound off' : 'Sound on';
   sound.setAttribute('aria-pressed',String(muted)); sound.setAttribute('aria-label',muted ? 'Unmute sound' : 'Mute sound');
@@ -678,6 +685,8 @@ function initUI() {
   document.getElementById('settings-close').onclick = closeDialog;
   if (document.getElementById('feedback-panel')) {
     document.getElementById('feedback-open').onclick = () => showDialog('feedback');
+    document.getElementById('feedback-invite').onclick = () => showDialog('feedback');
+    addEventListener('resize', () => { if (state === 'dead') syncUI(); });
     document.getElementById('feedback-close-top').onclick = closeDialog;
     document.getElementById('feedback-cancel').onclick = closeDialog;
     document.getElementById('feedback-send').onclick = sendFeedback;
@@ -1763,7 +1772,7 @@ function update(dt) {
   } else if (state === 'menu') {
     player.y = cBot - PS;
   } else if (state === 'dead') {
-    deadT += dt;
+    const wasBefore = deadT < INVITE_AT; deadT += dt; if (wasBefore && deadT >= INVITE_AT) syncUI();
     if(retryQueued&&deadT>=0.22){retryQueued=false;gateStart(()=>start());return;}
   }
 
