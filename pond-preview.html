@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#2f6b45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Flipside Rush · Lily Pond Preview</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/icon.svg?v=brand2" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png?v=brand2" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=brand2">
+<link rel="stylesheet" href="game.css">
+<style>
+  /* Pond preview only: a small bar that says this world is not in the game yet. */
+  #world-picker{position:fixed;z-index:2;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);
+    display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;width:max-content;max-width:94vw;
+    box-sizing:border-box;padding:9px 12px;background:#111420ed;border:1px solid #ffffff30;border-radius:14px;
+    font:12px system-ui,sans-serif;color:#c4cadb;box-shadow:0 8px 30px #0008}
+  #world-picker button,#world-picker a{border:1px solid #ffffff25;border-radius:8px;padding:8px 10px;background:#252938;
+    color:#eef2ff;font:600 12px system-ui,sans-serif;text-decoration:none;cursor:pointer;touch-action:manipulation}
+    #world-picker span{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#bfe8a0}
+  #world-picker span b{font-weight:inherit}
+  #world-picker button:focus-visible,#world-picker a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  @media (orientation:portrait){#world-picker{padding:4px 6px;gap:4px;border-radius:11px}#world-picker span{font-size:9.5px}#world-picker span b{display:none}#world-picker button,#world-picker a{padding:4px 6px;font-size:10.5px;white-space:nowrap}}
+  /* Short landscape screens: compact preview bar. */
+  @media (orientation:landscape) and (max-height:520px){
+    #world-picker{bottom:max(4px,env(safe-area-inset-bottom));padding:4px 6px;gap:4px;border-radius:11px}
+    #world-picker span{font-size:10px}
+    #world-picker button,#world-picker a{padding:4px 7px;font-size:11px}
+  }
+</style>
+</head>
+<body data-mode="pond">
+<canvas id="c" tabindex="0" aria-label="Flipside Rush. Tap or press Space to flip gravity. P pauses the game."></canvas>
+<header class="toolbar">
+  <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button></div>
+  <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
+</header>
+<section id="pause-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="panel">
+  <h1 id="pause-title">Paused</h1><p id="pause-reason">Take a breath. Your run is waiting.</p>
+  <footer><button id="pause-settings">Settings</button><button id="resume-button" class="primary">Resume run</button></footer>
+</div></section>
+<section id="settings-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden><div class="panel">
+  <button class="close-panel" id="settings-close-top" aria-label="Close settings">×</button>
+  <h1 id="settings-title">Make it yours</h1><p>Sound, motion, and a quick refresher.</p>
+  <label class="volume" for="music-volume"><span>Music <output id="music-value">100%</output></span><input id="music-volume" type="range" min="0" max="100" value="100"></label>
+  <label class="volume" for="effects-volume"><span>Sound effects <output id="effects-value">100%</output></span><input id="effects-volume" type="range" min="0" max="100" value="100"></label>
+  <label class="row" for="motion-setting">Reduce motion and flashes<input id="motion-setting" type="checkbox"></label>
+  <label class="row" for="tips-setting">First-time tips<input id="tips-setting" type="checkbox"></label>
+  <small>Removes screen shake and warp flashes, and quiets background motion.</small>
+  <p class="orientation-note"><strong>On phones, play either way.</strong> Landscape is easier. Portrait is much harder.</p>
+  <div class="row"><button id="tutorial-replay">Replay tutorial</button><small>Starts a practice lesson.</small></div>
+  <footer><button id="settings-close" class="primary">Done</button></footer>
+</div></section>
+<section id="goals-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="goals-title" hidden><div class="panel">
+  <button class="close-panel" id="goals-close-top" aria-label="Close goals">×</button>
+  <h1 id="goals-title" tabindex="-1">A little further</h1><p id="career-summary">Small goals. New trails. Every run counts.</p><div id="goal-list"></div>
+  <footer><button id="trail-default">Use original trail</button><button id="goals-close" class="primary">Done</button></footer>
+</div></section>
+<aside id="lesson" aria-live="polite" hidden><div id="lesson-title"></div><small id="lesson-copy"></small><button id="tutorial-skip">Skip tutorial</button></aside>
+<aside id="daily" aria-live="polite" hidden><div class="info"><span id="daily-title">Daily challenge</span><small id="daily-sub"></small></div><button id="daily-menu" hidden>Menu</button><button id="daily-share" hidden>Share</button><button id="daily-play" class="primary">Play daily</button></aside>
+<section id="share-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden><div class="panel">
+  <h1 id="share-title">Share your score</h1><p>Copy this and send it to a friend.</p><textarea id="share-box" readonly rows="5"></textarea>
+  <footer><button id="share-copy">Copy</button><button id="share-close" class="primary">Done</button></footer>
+</div></section>
+<div id="notice" role="status" hidden></div>
+<nav id="world-picker" aria-label="Lily Pond preview">
+  <span>🐸 Lily Pond preview<b> · not in the game yet</b></span>
+  <button id="pond-restart">Restart</button>
+  <a href="index.html">Play game ↗</a>
+</nav>
+<script src="game.js"></script>
+<script>
+// Pond preview: tap the screen to play (the game's own start screen). Restart begins a fresh run at any time.
+// Runs here are practice runs: they never change your saved progress, bests or goals in the main game.
+(() => {
+  const F = window.Flipside, bar = document.getElementById('world-picker'), restart = document.getElementById('pond-restart');
+  restart.addEventListener('click', () => F.startPond());
+  restart.addEventListener('keydown', e => { if (e.code !== 'KeyM') e.stopPropagation(); });
+  for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown']) bar.addEventListener(ev, e => e.stopPropagation());
+})();
+</script>
+</body>
+</html>

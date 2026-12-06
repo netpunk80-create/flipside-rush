@@ -45,10 +45,12 @@ const diff = () => 1 - Math.exp(-progress / 40);
 const STAGE_LEN = 40;
 const stageOf = s => Math.floor(s / STAGE_LEN) + 1;
 let dispHue = 190, banner = null, dust = [];
-const WORLDS = ['neon','cave','sea','factory','sky','jungle','candy','space','volcano','nightmare'];   // Nightmare stays last: the finale
+// The Lily Pond is a preview world: it only exists on pond-preview.html, where every stage is the pond.
+const POND = MODE === 'pond';
+const WORLDS = POND ? ['pond'] : ['neon','cave','sea','factory','sky','jungle','candy','space','volcano','nightmare'];   // Nightmare stays last: the finale
 const worldOf = st => WORLDS[(st - 1) % WORLDS.length];
 const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
-const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY',volcano:'VOLCANO CORE',nightmare:'NIGHTMARE' };
+const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY',volcano:'VOLCANO CORE',nightmare:'NIGHTMARE',pond:'LILY POND' };
 // "3" on the first loop through the worlds, "3-2" on the second, "3-3" on the third...
 const stageLabel = st => { const n = (st - 1) % WORLDS.length + 1, loop = Math.floor((st - 1) / WORLDS.length) + 1; return loop > 1 ? n + '-' + loop : String(n); };
 const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put',3:'currents shift your flips · walls can switch sides',4:'pistons slam on the beat · flip between slams',5:'sun pendulums sweep the far surface · ride the side they hang from',6:'glowing idols fire darts down your lane · flip away',7:'gobstoppers bounce toward you · be opposite the pink ring',8:'zero-g zones · tap mid-air to steer through the gaps',9:'vents charge, then erupt · clear the jet before flipping back',10:'your headlight fades · grab glowing orbs to recharge it'};
@@ -56,13 +58,13 @@ const STAGE_TIP = {2:'cracked rocks drop to the far side · solid ones stay put'
 const TR_WARP = 1.4, TR_SWAP = 2.4, TR_END = 4.4;
 let shownStage = 1, tr = null, stageOrbs = 0, stageT0 = 0, warpScroll = 0, dropUntil = -1;
 const NEON_HUES = [190, 330, 140];
-const WORLD_HUE = {cave:290,sea:195,factory:35,sky:43,jungle:142,space:265,candy:328,volcano:14,nightmare:228};
+const WORLD_HUE = {cave:290,sea:195,factory:35,sky:43,jungle:142,space:265,candy:328,volcano:14,nightmare:228,pond:150};
 const hueFor = st => { const w = worldOf(st); return w === 'neon' ? NEON_HUES[Math.floor((st - 1) / WORLDS.length) % 3] : WORLD_HUE[w]; };
 const TAPER_W = { cave: 1, sea: 1 };   // worlds whose walls are tapered spikes
 const ROUND_M = { cave: 1, sea: 1 };   // worlds whose floating blocks are round
-const DUST_COL = {cave:'170,150,200',sea:'200,230,255',factory:'231,176,102',sky:'230,231,202',jungle:'190,211,147',space:'192,187,240',candy:'255,213,229',volcano:'255,150,80',nightmare:'130,140,180'};
-const AUD = {neon:{echo:.13,cut:18000,delay:.75},cave:{echo:.36,cut:14000,delay:.75},sea:{echo:.28,cut:5200,delay:1.5},factory:{echo:.17,cut:11000,delay:.75},sky:{echo:.25,cut:14000,delay:.75},jungle:{echo:.15,cut:10000,delay:.5},space:{echo:.34,cut:7500,delay:1.5},candy:{echo:.16,cut:15000,delay:.75},volcano:{echo:.22,cut:9000,delay:.75},nightmare:{echo:.42,cut:3800,delay:1.5}};
-const WORLD_NAME = {neon:'back on the grid',cave:'the crystal caves',sea:'the deep sea',factory:'the clockwork factory',sky:'the sky ruins',jungle:'the jungle ruins',space:'the space station',candy:'the candy factory',volcano:'the volcano core',nightmare:'the nightmare'};
+const DUST_COL = {cave:'170,150,200',sea:'200,230,255',factory:'231,176,102',sky:'230,231,202',jungle:'190,211,147',space:'192,187,240',candy:'255,213,229',volcano:'255,150,80',nightmare:'130,140,180',pond:'246,240,170'};
+const AUD = {neon:{echo:.13,cut:18000,delay:.75},cave:{echo:.36,cut:14000,delay:.75},sea:{echo:.28,cut:5200,delay:1.5},factory:{echo:.17,cut:11000,delay:.75},sky:{echo:.25,cut:14000,delay:.75},jungle:{echo:.15,cut:10000,delay:.5},space:{echo:.34,cut:7500,delay:1.5},candy:{echo:.16,cut:15000,delay:.75},volcano:{echo:.22,cut:9000,delay:.75},nightmare:{echo:.42,cut:3800,delay:1.5},pond:{echo:.14,cut:12000,delay:.75}};
+const WORLD_NAME = {neon:'back on the grid',cave:'the crystal caves',sea:'the deep sea',factory:'the clockwork factory',sky:'the sky ruins',jungle:'the jungle ruins',space:'the space station',candy:'the candy factory',volcano:'the volcano core',nightmare:'the nightmare',pond:'the lily pond'};
 const stageInfo = st => WORLD_NAME[worldOf(st)] + (st>WORLDS.length?' · faster now':'');
 let lightning = 0;
 const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -128,8 +130,8 @@ let freshSide = false; // after a warp the player may be on either surface
 const DAILY_EPOCH = Date.UTC(2026, 10, 29);                 // Daily #1
 const GAME_URL = 'https://netpunk80-create.github.io/flipside-rush/';
 // Colored symbols in plain-text shares; illustrated badges use the same world colors in-game.
-const WORLD_EMOJI = {neon:'🟦',cave:'🟪',sea:'🟩',factory:'🟧',sky:'🟨',jungle:'🟫',space:'⬜',candy:'🟥',volcano:'🌋',nightmare:'🌑'};
-const WORLD_TILE = {neon:'#3d8bff',cave:'#a35cff',sea:'#2fbf71',factory:'#ff8a2a',sky:'#ffd23f',jungle:'#a0703c',space:'#e8ecf5',candy:'#ff4d5e',volcano:'#ff6a1f',nightmare:'#5a5f86'};
+const WORLD_EMOJI = {neon:'🟦',cave:'🟪',sea:'🟩',factory:'🟧',sky:'🟨',jungle:'🟫',space:'⬜',candy:'🟥',volcano:'🌋',nightmare:'🌑',pond:'🐸'};
+const WORLD_TILE = {pond:'#4fbf5a',neon:'#3d8bff',cave:'#a35cff',sea:'#2fbf71',factory:'#ff8a2a',sky:'#ffd23f',jungle:'#a0703c',space:'#e8ecf5',candy:'#ff4d5e',volcano:'#ff6a1f',nightmare:'#5a5f86'};
 function worldBadge(world,x,y,size,reached,here){
  ctx.save();ctx.translate(x,y);ctx.scale(size/22,size/22);ctx.shadowBlur=0;
  const color=WORLD_TILE[world],g=ctx.createLinearGradient(0,0,22,22);g.addColorStop(0,reached?color:'#333b4b');g.addColorStop(1,reached?'#18263b':'#151c2a');
@@ -154,6 +156,9 @@ function worldBadge(world,x,y,size,reached,here){
   ctx.fillStyle='#d2c5f1';ctx.beginPath();ctx.arc(0,0,4.5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7189ba';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,0,8,2.7,-.45,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#f4ffff';ctx.fillRect(5,-7,1.7,1.7);
  }else if(world==='volcano'){
   artPoly([[-8,7],[-3,-3],[2,-3],[8,7]],'#432f3d','#ffcf8d',.7);artPoly([[-3,-3],[2,-3],[4,1],[0,0],[-2,2]],'#ffc45f');ctx.fillStyle='#fff2b9';ctx.beginPath();ctx.moveTo(0,-4);ctx.quadraticCurveTo(-4,-7,0,-9);ctx.quadraticCurveTo(4,-6,0,-4);ctx.fill();
+ }else if(world==='pond'){   // a lily pad with its notch, and a lotus bud
+  ctx.fillStyle='#8fe06f';ctx.beginPath();ctx.moveTo(0,1);ctx.arc(0,1,7,-1.2,Math.PI*1.75);ctx.closePath();ctx.fill();ctx.strokeStyle='#2f7d45';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,1);ctx.lineTo(-5,4);ctx.moveTo(0,1);ctx.lineTo(4,5);ctx.stroke();
+  ctx.fillStyle='#ffb3cf';ctx.beginPath();ctx.ellipse(3,-4,2.4,3.2,.3,0,Math.PI*2);ctx.fill();
  }else{
   ctx.fillStyle='#eff1db';ctx.beginPath();ctx.arc(0,0,6.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#383e5b';ctx.beginPath();ctx.arc(3,-2,5.6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d6ecff';ctx.fillRect(-6,-6,1.5,1.5);ctx.fillRect(5,4,1.5,1.5);
  }
@@ -290,6 +295,10 @@ function shareText() {
 }
 let genSeed = 1, noticeTimer = 0, worldChallengeStage = 0;
 let volcanoPlanStage = 0, volcanoPhrase = 0;
+// Lily Pond: a pad starts sinking SINK_B beats after the frog lands on it. Reeds hang over each pad,
+// starting a full hop plus half a beat in, so you must land before them and stay down until they pass.
+const SINK_B = 2.25, REED_LEN = 0.5;
+let pondPlanStage = 0, pondPhrase = 0, pondTongue = null;
 const SAFE_TFLIP = (-FLIP_V + Math.sqrt(FLIP_V * FLIP_V + 2 * G * 0.82 * TRAVEL)) / (G * 0.82);
 // One-shot geysers: charge, erupt across 68% of the corridor, then collapse.
 // Reserve all escape gaps at the maximum tempo, so an accelerating run remains fair.
@@ -501,7 +510,7 @@ function setPaused(value, reason = 'Take a breath. Your run is waiting.') {
 // ----- Feedback: a toolbar button on the title and end screens opens a short form. It goes to the
 // leaderboard server with a few details about the last run, shown to the player before sending.
 let lastRun = null, feedbackRating = 0;
-const hitKind = h => !h ? '' : h.geyser ? 'geyser' : h.lava ? 'lava' : h.gob ? 'gobstopper' : h.gate ? 'zero-g gate' : h.dart ? 'dart' : h.sun ? 'sun weight' : h.press ? 'piston' : h.rock ? 'rock' : h.type === 'mid' ? 'floating hazard' : h.type || 'wall';
+const hitKind = h => !h ? '' : h.pad ? 'sinking lily pad' : h.water ? 'open water' : h.reeds ? 'reeds' : h.geyser ? 'geyser' : h.lava ? 'lava' : h.gob ? 'gobstopper' : h.gate ? 'zero-g gate' : h.dart ? 'dart' : h.sun ? 'sun weight' : h.press ? 'piston' : h.rock ? 'rock' : h.type === 'mid' ? 'floating hazard' : h.type || 'wall';
 function feedbackContext() {
   const ctx = { from: state === 'dead' ? 'end screen' : 'menu', device: coarse.matches ? 'touch' : 'mouse', upright: vertical, screen: `${innerWidth}x${innerHeight}`,
     browser: navigator.userAgent.slice(0, 200), reducedMotion: settings.reducedMotion, best, bestStage };
@@ -613,6 +622,8 @@ const TIPS = {
   switch: ['Switching wall', 'Dashed walls jump to the other side. Watch the ghost outline.'],
   mid: ['Floating block', 'Floating blocks only hit you mid-flip. Stay on a surface to pass.'],
   bounce: ['Gobstopper', 'It bounces toward you. The pink ring marks where it lands as it reaches you: be on the other side.'],
+  sinkpad: ['Sinking lily pads', 'Drop onto the pad before the reeds, wait for them to pass, then hop up before your pad sinks.'],
+  pondwater: ['Open water', 'Frogs can\'t land in open water. Ride the other side, and hop past the water and reeds.'],
   lava: ['Lava', 'Glowing pools cover the floor or ceiling. Ride the other side, and flip as each pool ends so you land just past it. You can fly over lava.'],
   geyser: ['Lava geyser', 'Sparks and a rising hiss mean a vent will erupt. Ride the opposite surface. Let each jet pass behind you before flipping back for the next one.'],
   dark: ['Lights out', 'Your headlight fades. Grab the glowing wisps to recharge it. Lightning lights the way for a moment, and eyes mark every wall.'],
@@ -634,9 +645,9 @@ function checkTips() {
   const inView = x => x > PX + PS + 60 && x < Math.min(W - 40, PX + 620);
   let found = null;
   for (const o of obs) {
-    const id = o.geyser ? 'geyser' : o.lava ? 'lava' : o.dart ? 'dart' : o.press ? 'piston' : o.rock && !o.landed ? 'rockfall' : o.blink && !o.locked ? 'blink' : o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
+    const id = o.pad ? 'sinkpad' : o.water || o.reeds ? 'pondwater' : o.geyser ? 'geyser' : o.lava ? 'lava' : o.dart ? 'dart' : o.press ? 'piston' : o.rock && !o.landed ? 'rockfall' : o.blink && !o.locked ? 'blink' : o.sw && !o.done ? 'switch' : o.type === 'mid' ? (o.kind || o.motion || 'mid') : null;
     if (!id || tipsSeen[id] || !TIPS[id]) continue;
-    const r = o.dart ? { x: sx(o.sb) } : rect(o); if ((r.off && !o.dart && !o.geyser) || !inView(r.x)) continue;
+    const r = o.dart ? { x: sx(o.sb) } : rect(o); if ((r.off && !o.dart && !o.geyser && !o.pad) || !inView(r.x)) continue;
     found = { id, ref: o }; break;
   }
   if (!found && !tipsSeen.dark && worldNow() === 'nightmare' && !tr) found = { id: 'dark' };
@@ -743,7 +754,7 @@ function reset() {
   resetMusic();
   paused=false;retryQueued=false;deathHit=null;tutorial=null;practice=false;
   currents=[];zeroZones=[];currentZone=null;patternQueue=[];patternName='';dryWalls=0;generated=0;worldChallengeStage=0;
-  volcanoPlanStage=0;volcanoPhrase=0;
+  volcanoPlanStage=0;volcanoPhrase=0;pondPlanStage=0;pondPhrase=0;
   ghostCycle=-1;
   genSeed=(Math.random()*4294967296)>>>0;
   runStats={orbs:0,chain:0,bestChain:0,stageMisses:0};
@@ -783,6 +794,17 @@ function planNext() {
       ];
       pattern=phrases[Math.min(volcanoPhrase,3)];volcanoPhrase++;
     }
+    else if(world==='pond') {
+      // Pond phrases alternate with the ordinary ones: cattails and willow vines are the pond's walls.
+      if(pondPlanStage!==st){pondPlanStage=st;pondPhrase=0;}
+      const phrases=[
+        {name:'First hops',steps:['pads2','hold','detour']},
+        {name:'Lily hop',steps:['pads','hold','flip']},
+        {name:'Open water',steps:['lava','hold','detour']},
+        {name:'Pad chain',steps:['pads','detour']}
+      ];
+      pattern=pondPhrase===0?phrases[0]:pondPhrase%2?PATTERNS[Math.floor(genRandom()*PATTERNS.length)]:phrases[1+(pondPhrase/2-1)%3];pondPhrase++;
+    }
     else if((world!=='neon'||st>WORLDS.length)&&(worldChallengeStage!==st||genRandom()<0.32)) {
       pattern=world==='neon'?{name:'Blink gates',steps:['blink','hold','blink','detour']}:{name:({cave:'Rockfall',sea:'Tidal passage',factory:'Piston gauntlet',sky:'Sunstone passage',jungle:'Dart gallery',space:'Zero-g field',candy:'Gobstopper barrage',volcano:'Lava run',nightmare:'Lights out'})[world],steps:({
         cave:['rockfall','rockfall','hold','rockfall','detour'],sea:['current','hold','flip','detour'],factory:['pistons','hold','flip','detour'],sky:['sun','sun2','hold','detour'],
@@ -807,6 +829,23 @@ function planNext() {
     }
     genEnd=at;dryWalls=0;freshSide=false;lastPlannedMid=false;generated++;return;
   }
+  if(intent==='pads'||intent==='pads2') {
+    // Open water with lily pads in it. Each pad: drop on (the hop may start over the water) and land before the
+    // reeds, stay down until they pass, then hop up before the pad sinks. Landing as early as possible still leaves
+    // SINK_B-REED_LEN-0.5 beats to leave; landing as late as possible leaves more. Pads always sink before they end,
+    // so you can't just ride one to the next. A fly waits on the branch over each stretch of water.
+    const count=intent==='pads2'?2:3,reedAt=Math.ceil((tf+0.5)*4)/4;let x=Math.ceil((genEnd+clr+tf+react)*2)/2;
+    for(let k=0;k<count;k++){
+      const gap=Math.round((0.75+genRandom()*0.5)*4)/4,len=reedAt+SINK_B+Math.round((0.25+genRandom()*0.5)*4)/4;
+      obs.push({type:'wall',lava:true,water:true,floor:true,b:x,wb:gap,frac:0,passed:false,st,seed:genRandom()*1000,phrase:patternName});
+      orbs.push({b:x+gap/2,pos:-1,got:false});x+=gap;
+      obs.push({type:'wall',pad:true,floor:true,b:x,wb:len,frac:0,passed:false,st,seed:genRandom()*1000,phrase:patternName});
+      obs.push({type:'wall',lava:true,reeds:true,floor:false,b:x+reedAt,wb:REED_LEN,frac:0,passed:false,st,seed:genRandom()*1000,phrase:patternName});
+      x+=len;
+    }
+    obs.push({type:'wall',lava:true,water:true,floor:true,b:x,wb:0.75,frac:0,passed:false,st,seed:genRandom()*1000,phrase:patternName});
+    genEnd=x+0.75;side=-1;dryWalls=0;lastPlannedMid=false;freshSide=false;generated++;return;
+  }
   if(intent==='lava') {
     // Three lava pools in a row, alternating floor and ceiling. You ride the far side and may fly over lava;
     // between pools you flip so you land past one pool and leave before the next begins. That window is the
@@ -814,7 +853,7 @@ function planNext() {
     let S=genRandom()<0.5?-1:1,x=Math.ceil((genEnd+clr+tf+react)*2)/2,surf=S;
     for(let k=0;k<3;k++){
       const len=Math.round((2+genRandom()*1.5)*2)/2;surf=k%2?-S:S;
-      obs.push({type:'wall',lava:true,floor:surf===1,b:x,wb:len,frac:0,passed:false,seed:genRandom()*1000,phrase:patternName});
+      obs.push({type:'wall',lava:true,floor:surf===1,water:world==='pond'&&surf===1,reeds:world==='pond'&&surf!==1,b:x,wb:len,frac:0,passed:false,seed:genRandom()*1000,phrase:patternName});
       x+=len;
       if(k<2){const gap=0.5+Math.round(genRandom()*2)*0.25;orbs.push({b:x+gap/2,pos:0,got:false});x+=gap;}   // an orb where you cross
     }
@@ -928,6 +967,10 @@ function rect(o) {
   if (o.type === 'wall') {
     if(o.geyser){const h=geyserHeight()*geyserExt(o);return {x,w,y:o.floor?cBot-h:cTop,h,off:h<0.01};}
     const h = Math.max(0, Math.min(o.frac * I, I - PS - 14));
+    if (o.pad) {   // safe until the frog lands; then the part from the sinking point on is open water
+      if (o.sinkAt === undefined) return { x, w, y: cBot - 12, h: 12, off: true };
+      const x0 = sx(Math.max(o.b, o.sinkAt)), x1 = sx(o.b + o.wb); return { x: x0, w: Math.max(0, x1 - x0), y: cBot - 12, h: 12, off: x1 <= x0 };
+    }
     if (o.lava) { const lh = 12; return { x, w, y: o.floor ? cBot - lh : cTop, h: lh }; }
     if (o.gate) { const g = gateGap(), hh2 = Math.max(0, o.floor ? (1 - o.gc) * I - g / 2 : o.gc * I - g / 2); return { x, w, y: o.floor ? cBot - hh2 : cTop, h: hh2 }; }
     if (o.press) { const ph = pressExt(o, beatPos) * h; return { x, w, y: o.floor ? cBot - ph : cTop, h: ph }; }
@@ -1087,6 +1130,10 @@ sky:{title:'Above the Clouds',meter:16,tonic:74,level:1.18,
    roots:[38,38,34,37,38,41,34,33],
    chords:[[50,53,57],[50,53,56],[46,50,53],[49,52,56],[50,53,57],[53,56,60],[46,50,53],[45,49,52]],
    melodies:[[0,3,7,6],[3,8,7,1],[0,-1,3,2],[7,6,3,-1]]},
+  pond:{title:'Lily Hop',meter:16,tonic:77,level:1.1,
+   roots:[41,46,36,41,38,46,36,36],
+   chords:[[65,69,72],[65,70,74],[64,67,72],[65,69,72],[62,65,69],[62,65,70],[64,67,70],[64,67,72]],
+   melodies:[[0,4,7,9,7,4],[5,4,2,0,2,4],[7,9,12,9,7,4],[2,4,5,4,2,-1]]},
 };
 function musicNote(type, note, tm, dur, vol, cutoff = 0, attack = 0.003) {
   const f = mtof(note);
@@ -1162,6 +1209,18 @@ function playStep(s, tm, six) {
 }
 
 
+// Lily Pond: a croaky bass (a buzzy note that dips like a ribbit) and a woody marimba pluck.
+function croak(note,tm,dur,vol){
+ const f=mtof(note),filter=lp(900,4);
+ filter.frequency.setValueAtTime(1300,tm);filter.frequency.exponentialRampToValueAtTime(260,tm+dur);
+ osc('square',f*1.06,f,tm,dur,vol,themeBus,filter,.004);
+ osc('sine',f,f*.97,tm,dur*.9,vol*.9,themeBus,null,.004);
+}
+function marimba(note,tm,dur,vol){
+ const f=mtof(note);
+ osc('sine',f,f,tm,dur,vol,themeBus,null,.002);
+ osc('sine',f*3.93,f*3.93,tm,dur*.18,vol*.3,themeBus,null,.001);
+}
 function magmaPluck(note,tm,dur,vol){
  const f=mtof(note),filter=lp(1800,.8);
  filter.frequency.setValueAtTime(2400,tm);filter.frequency.exponentialRampToValueAtTime(420,tm+dur);
@@ -1220,6 +1279,17 @@ function playExtraSong(world,song,i,bar,root,chord,melody,tm,six){
   if(n>=0){const note=song.tonic+melody[n];ghostBell(note,tm,six*9,.062);if(n===1||n===3)ghostBell(note-12,tm+six*2,six*7,.021);}
   if(bar%2===1&&i===30)ghostBell(chord[1]+12,tm,six*5,.023);
   if(bar>=4&&i===20)musicNote('sine',chord[2]+12,tm,six*8,.012,0,.12);
+ }else if(world==='pond'){
+  // Light and bouncy: a woodblock skip, a hopping croak bass, marimba tune, and a shaker.
+  if(i===0||i===8)osc('sine',120,48,tm,.16,.22,themeBus);
+  if(i===4||i===12){noise(tm,.05,.06,'bandpass',2600,themeBus);osc('sine',1250,1150,tm,.035,.03,themeBus);}
+  if(i===7||i===15)osc('sine',900,860,tm,.03,.025,themeBus);
+  if(i%2===1)noise(tm,.03,.022,'highpass',6500,themeBus);
+  if([0,3,6,8,11,14].includes(i))croak(root+(i===6||i===14?7:i===11?12:0),tm,six*(i===3||i===11?1:1.6),.085);
+  const n=[0,2,5,8,10,13].indexOf(i);
+  if(n>=0){const note=song.tonic+melody[n];marimba(note,tm,six*2.4,.07);if(bar>=4)marimba(note+12,tm+six*.5,six*1.4,.018);}
+  if(i===0)for(const note of chord)musicNote('triangle',note,tm,six*12,.016,1800,.05);
+  if(bar%2===1&&i===15)marimba(chord[2]+12,tm,six*1.5,.03);
  }else{
   if(i%4===0)osc('sine',125,45,tm,.18,.28,themeBus);
   if(i===4||i===12)noise(tm,.07,.07,'bandpass',2200,themeBus);
@@ -1238,6 +1308,9 @@ function extraFlipSound(world,up){
  if(world==='nightmare'){
   effectSweep(up?420:1000,up?1100:370,n,.18,.027,'bandpass');effectTone('sine',up?230:470,up?470:230,n,.14,.075,0,.012);effectTone('sine',up?460:940,up?940:460,n,.12,.016,0,.015);return;
  }
+ if(world==='pond'){   // a springy boing
+  effectTone('sine',up?260:620,up?720:240,n,.13,.11,0,.004);effectTone('triangle',up?520:1240,up?1440:480,n,.07,.02,2600);return;
+ }
  if(world==='sky'){effectSweep(1100,2300,n,.12,.022);effectTone('sine',up?380:760,up?760:380,n,.13,.095,0,.015);}
  else if(world==='jungle'){effectTone('triangle',up?210:440,up?440:210,n,.1,.105,1800);effectTone('sine',380,350,n,.065,.025);}
  else if(world==='space'){effectTone('sine',up?230:1100,up?1100:230,n,.12,.09);effectTone('triangle',600,900,n,.045,.023,2000);if(zeroAt(beatPos))effectTone('sine',1320,880,n+.035,.09,.025,0,.008);}
@@ -1251,6 +1324,9 @@ function extraLandSound(world){
  }
  if(world==='nightmare'){
   effectTone('sine',125,52,n,.14,.09,950);noise(n,.045,.028,'lowpass',1100,sfxBus);effectTone('sine',520,380,n,.05,.012);return;
+ }
+ if(world==='pond'){   // a soft pat on the pad
+  effectTone('sine',190,90,n,.08,.09,1400);noise(n,.04,.03,'lowpass',1600,sfxBus);return;
  }
  effectTone(world==='space'?'triangle':'sine',world==='candy'?210:130,world==='candy'?100:65,n,.09,.09,1500);
  if(world==='sky')noise(n,.055,.022,'highpass',2800,sfxBus);
@@ -1268,6 +1344,9 @@ function extraOrbSound(world){
   // A soft rising lantern chime clearly signals restored light.
   [0,7,12].forEach((step,i)=>{const f=mtof(base+step),tm=n+i*.065;effectTone('sine',f,f,tm,.34,.074,0,.015);effectTone('triangle',f/2,f/2,tm,.18,.018,1700,.02);});effectSweep(1200,2300,n,.24,.015);return;
  }
+ if(world==='pond'){   // thwip of the tongue, then a happy gulp
+  effectSweep(1800,5200,n,.06,.05,'bandpass');effectTone('sine',mtof(base),mtof(base+12),n+.05,.09,.08,0,.004);effectTone('sine',mtof(base+7),mtof(base+7),n+.1,.14,.05);return;
+ }
  effectChime([base,base+7,base+12],world==='space'?.06:.04,.09,world==='sky'?.3:.18,world);
  if(world==='candy')effectTone('sine',620,1180,n,.065,.025);
  if(world==='space')effectTone('triangle',mtof(base-12),mtof(base),n,.14,.023,1600);
@@ -1279,6 +1358,9 @@ function extraDieSound(world){
  }
  if(world==='nightmare'){
   effectSweep(1600,190,n,.55,.09,'bandpass');effectTone('sine',380,82,n,.5,.11,0,.018);effectTone('sine',392,86,n,.46,.036,0,.02);if(crushed)effectTone('sine',65,26,n,.5,.1);return;
+ }
+ if(world==='pond'){   // splash
+  noise(n,.32,.12,'bandpass',1400,sfxBus);effectSweep(3200,500,n,.35,.08,'lowpass');effectTone('sine',360,90,n,.32,.1,1500);if(crushed)effectTone('sine',65,24,n,.55,.15);return;
  }
  effectTone(world==='space'?'triangle':'sine' ,world==='candy'?540:310,world==='candy'?85:45,n,.45,.16,2000);
  effectSweep(world==='jungle'?1700:2600,200,n,.3,world==='sky'?.07:.12,'lowpass');
@@ -1323,6 +1405,12 @@ function effectChime(notes, spacing, vol, dur, world = worldNow()) {
   });
 }
 const sfx = {
+  padLand() {
+    if(!play())return;const n=now();effectTone('sine',330,520,n,.07,.03,0,.003);
+  },
+  padSink() {   // a gloopy bubble as the pad goes under
+    if(!play())return;const n=now();effectTone('sine',240,120,n,.18,.06,0,.01);effectTone('sine',420,700,n+.09,.06,.025);noise(n,.12,.025,'lowpass',900,sfxBus);
+  },
   geyserWarn() {
     if(!play())return;const n=now();
     effectSweep(900,3500,n,.42,.045,'bandpass');
@@ -1556,7 +1644,8 @@ function start(skipLesson = false, isDaily = daily) {
   if (practiceWorld && !isDaily) { startPractice(practiceWorld); return; }   // a retry keeps practicing the same world
   reset();state='play';daily=isDaily;runStats.upright=vertical;
   if(daily){ dailyN=dailyNumber(); genSeed=dailySeed(dailyN,1); const r=dailyToday(); r.tries++; writeStore('flipside_rush_daily_eight_v1',r); }
-  if(!lessonComplete&&!skipLesson&&!daily)beginTutorial();
+  if(POND)practice=true;   // the pond preview never changes saved progress or bests
+  if(!lessonComplete&&!skipLesson&&!daily&&!POND)beginTutorial();
   syncUI();applyAudioSettings();
 }
 
@@ -1712,6 +1801,10 @@ function update(dt) {
       } else if (lock) o.locked = true;
     }
 
+    if (world === 'pond') for (const o of obs) if (o.pad) {
+      if (o.sinkAt === undefined && p.grounded && p.g === 1 && beatPos >= o.b && beatPos <= o.b + o.wb) { o.sinkAt = beatPos + SINK_B; sfx.padLand?.(); }
+      else if (o.sinkAt !== undefined && !o.sunk && beatPos >= o.sinkAt) { o.sunk = true; o.sunkT = t; if (sx(o.b + o.wb) > 0) sfx.padSink?.(); }
+    }
     // collisions (slightly forgiving hitbox)
     const m = 4, ax = PX + m, ay = p.y + m, aw = PS - 2 * m, ah = PS - 2 * m;
     for (const o of obs) {
@@ -1729,7 +1822,7 @@ function update(dt) {
           const nx = Math.max(ax, Math.min(cx, ax + aw)), ny = Math.max(ay, Math.min(cy, ay + ah));
           hit = ((nx - cx) / (r.w * 0.45)) ** 2 + ((ny - cy) / (r.h * 0.45)) ** 2 < 1;
         }
-        if (hit) { die(false,{...r,type:o.type,world,geyser:!!o.geyser,lava:!!o.lava,gob:o.motion==='bounce',gate:!!o.gate,dart:!!o.dart,sun:o.motion==='sun',rock:!!o.rock,press:!!o.press}); return; }
+        if (hit) { die(false,{...r,type:o.type,world,geyser:!!o.geyser,lava:!!o.lava,pad:!!o.pad,water:!!o.water,reeds:!!o.reeds,gob:o.motion==='bounce',gate:!!o.gate,dart:!!o.dart,sun:o.motion==='sun',rock:!!o.rock,press:!!o.press}); return; }
       }
       // Near misses pay 3. LATE: a last-moment flip off this wall's own surface. CLOSE: skimming it
       // while flipping before it reached you. EARLY: flipping while it was still beside you and
@@ -1754,7 +1847,8 @@ function update(dt) {
     const pcx = PX + PS / 2, pcy = p.y + PS / 2;
     for (const o of orbs) {
       const ox = sx(o.b), oy = orbY(o);
-      if (!o.got && Math.hypot(ox - pcx, oy - pcy) < 27) {
+      if (!o.got && Math.hypot(ox - pcx, oy - pcy) < (world === 'pond' ? 36 : 27)) {
+        if (world === 'pond') pondTongue = { x: ox, y: oy, t0: t };
         o.got = true; stageOrbs++; recordOrb(); push += ORB_PUSH + 10 * diff(); orbFlash = 1; sfx.orb(); if (inNightmare) light = Math.min(1, light + LIGHT_ORB);
         burst(ox, oy, 24, 50, 320, 0.6, 4);
         rings.push({ x: ox, y: oy, r: 8, life: 0.5, max: 0.5, hue: 50 });
@@ -2412,7 +2506,8 @@ const EXTRA_WORLDS={
  space:{title:'SPACE STATION',hue:265,edge:'#c8b5ff',ink:'#181731',stone:'#aeb9ce',shade:'#43516f',accent:'#66e3ec',pickup:'Battery core'},
  candy:{title:'CANDY FACTORY',hue:328,edge:'#ffbedc',ink:'#643454',stone:'#ffd2d4',shade:'#ba7698',accent:'#9ce9de',pickup:'Wrapped candy'},
  volcano:{title:'VOLCANO CORE',hue:14,edge:'#ff8a3d',ink:'#120806',stone:'#3b2521',shade:'#1d110e',accent:'#ffb347',pickup:'Fire opal'},
- nightmare:{title:'NIGHTMARE',hue:228,edge:'#6f7fae',ink:'#04050b',stone:'#262a40',shade:'#12141f',accent:'#8fa3e0',pickup:'Wisp'}
+ nightmare:{title:'NIGHTMARE',hue:228,edge:'#6f7fae',ink:'#04050b',stone:'#262a40',shade:'#12141f',accent:'#8fa3e0',pickup:'Wisp'},
+ pond:{title:'LILY POND',hue:150,edge:'#c8ef8f',ink:'#0f3a2c',stone:'#6fae5a',shade:'#2f6b45',accent:'#f4a9c6',pickup:'Fly'}
 };
 function extraLeaf(x,y,w,h,angle,color){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-w,-h*.2,-w*.65,-h*.9,0,-h);ctx.bezierCurveTo(w*.65,-h*.9,w,-h*.2,0,0);ctx.fill();ctx.restore();}
 function extraCloud(x,y,size,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,size,size*.22,0,0,Math.PI*2);ctx.ellipse(x-size*.3,y-size*.12,size*.39,size*.29,0,0,Math.PI*2);ctx.ellipse(x+size*.17,y-size*.2,size*.4,size*.34,0,0,Math.PI*2);ctx.fill();}
@@ -2634,12 +2729,193 @@ function nightmareBG(scroll){
  }
  ctx.restore();
 }
+// ---------- Lily Pond art ----------
+const POND_WATER = ['#5fc9c0', '#2f9c9e', '#1d6f7a'];
+function pondBG(scroll){
+ // A sunny afternoon: soft sky, a willow treeline, and a calm pond with lotus and cattails.
+ extraSceneClip();const clock=settings.reducedMotion?0:t,I=cBot-cTop,shore=cTop+I*.52;
+ const sky=ctx.createLinearGradient(0,cTop,0,shore);sky.addColorStop(0,'#8fd3f0');sky.addColorStop(1,'#e8f6d8');ctx.fillStyle=sky;ctx.fillRect(0,cTop,W,shore-cTop);
+ artHalo(W*.78,cTop+I*.16,150,'rgba(255,244,190,.55)');ctx.fillStyle='#fff6c9';ctx.beginPath();ctx.arc(W*.78,cTop+I*.16,26,0,Math.PI*2);ctx.fill();
+ const far=scroll*.06,mid=scroll*.16,near=scroll*.32;
+ for(let i=Math.floor(far/330)-1;i<=Math.ceil((far+W)/330);i++)extraCloud(i*330-far+90,cTop+I*(.14+hash(i*5.3)*.12),60+hash(i)*30,'rgba(255,255,255,.75)');
+ // treeline: rounded willow crowns with hanging fronds
+ for(let i=Math.floor(mid/120)-1;i<=Math.ceil((mid+W)/120);i++){
+  const x=i*120-mid,r=48+hash(i*2.7)*30,y=shore-r*.55;
+  ctx.fillStyle=i%2?'#6fae5a':'#5f9e52';ctx.beginPath();ctx.ellipse(x,y,r,r*.8,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(120,180,90,.7)';ctx.lineWidth=2;ctx.beginPath();
+  for(let k=0;k<6;k++){const fx=x-r*.7+k*r*.28;ctx.moveTo(fx,y);ctx.quadraticCurveTo(fx+4,y+r*.5,fx-2,shore+4);}ctx.stroke();
+ }
+ // the pond
+ const water=ctx.createLinearGradient(0,shore,0,cBot);water.addColorStop(0,'#9be0d4');water.addColorStop(.5,'#5cc2bb');water.addColorStop(1,'#3a9fa2');ctx.fillStyle=water;ctx.fillRect(0,shore,W,cBot-shore);
+ ctx.fillStyle='#4f8f48';ctx.fillRect(0,shore-3,W,5);
+ ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1.5;
+ for(let k=0;k<Math.ceil(W/70);k++){const span=W+120,x=((hash(k*3.3)*span-scroll*.25+Math.sin(clock*.8+k)*6)%span+span)%span-60,y=shore+12+hash(k*7.1)*(cBot-shore-30);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+18+hash(k)*20,y);ctx.stroke();}
+ // floating pads and lotus flowers in the distance
+ for(let i=Math.floor(near/150)-1;i<=Math.ceil((near+W)/150);i++){
+  const x=i*150-near+hash(i*4.1)*60,y=shore+(cBot-shore)*(.3+hash(i*9.7)*.5),s=.6+(y-shore)/(cBot-shore)*.6;
+  ctx.fillStyle='#4fae5c';ctx.beginPath();ctx.moveTo(x,y);ctx.ellipse(x,y,22*s,7*s,0,.35,Math.PI*2-.05);ctx.closePath();ctx.fill();
+  if(hash(i*1.7)>.45)lotus(x+4*s,y-3*s,s*.9);
+  if(hash(i*6.3)>.6){ctx.strokeStyle='#3f7a3c';ctx.lineWidth=2;const cx=x+60;ctx.beginPath();ctx.moveTo(cx,y+6);ctx.lineTo(cx-3,y-46*s);ctx.moveTo(cx+7,y+6);ctx.lineTo(cx+9,y-36*s);ctx.stroke();ctx.fillStyle='#8a5a32';ctx.fillRect(cx-6,y-60*s,6,16*s);ctx.fillRect(cx+6,y-48*s,6,14*s);}
+ }
+ // a couple of dragonflies drifting high up (decoration only)
+ if(!settings.reducedMotion)for(let k=0;k<2;k++){const span=W+200,x=((k*420-clock*(40+k*15))%span+span)%span-100,y=cTop+I*(.22+k*.12)+Math.sin(clock*3+k)*8;tinyDragonfly(x,y,.8);}
+ // pollen motes
+ for(let k=0;k<Math.ceil(W/60);k++){const span=W+60,x=((hash(k*3.1)*span-scroll*.2+Math.sin(clock*.6+k)*14)%span+span)%span-30,y=cTop+((hash(k*7.7)*I+clock*(6+hash(k)*8))%I+I)%I;ctx.fillStyle=`rgba(255,250,200,${.35+hash(k*2)*.35})`;ctx.fillRect(x,y,2,2);}
+ ctx.restore();
+}
+function lotus(x,y,s){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ for(const [a,c] of [[-.9,'#f7b8cf'],[.9,'#f7b8cf'],[-.4,'#ffd2e1'],[.4,'#ffd2e1'],[0,'#fff0f5']]){ctx.save();ctx.rotate(a);ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(0,-6,3.2,7,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+ ctx.fillStyle='#ffd65a';ctx.beginPath();ctx.arc(0,-2,1.8,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function tinyDragonfly(x,y,s){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);const flap=settings.reducedMotion?0:Math.sin(t*40)*.35;
+ ctx.fillStyle='rgba(220,250,255,.55)';for(const d of [-1,1]){ctx.beginPath();ctx.ellipse(-2,d*6,9,2.6,d*(.25+flap),0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(4,d*5,7,2.2,-d*(.2+flap),0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#2b8fb3';ctx.fillRect(-14,-1,16,2.4);ctx.beginPath();ctx.arc(4,0,2.6,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function pondEdges(scroll,rail,pulse,yMin,yMax){
+ // floor: a muddy, grassy bank you can stand on. ceiling: a willow branch.
+ for(const top of [true,false]){
+  const base=top?cTop:cBot,sign=top?-1:1,far=top?yMin:yMax,y0=Math.min(base,far),hh=Math.abs(far-base);
+  const g=ctx.createLinearGradient(0,base,0,base+sign*90);
+  if(top){g.addColorStop(0,'#7a5a3a');g.addColorStop(.25,'#5b4029');g.addColorStop(1,'#2e2216');}
+  else{g.addColorStop(0,'#6fae4a');g.addColorStop(.12,'#7a5a36');g.addColorStop(1,'#3d2b1a');}
+  ctx.fillStyle=g;ctx.fillRect(0,y0,W,hh);
+  ctx.save();ctx.beginPath();ctx.rect(0,y0,W,hh);ctx.clip();
+  const step=56;
+  for(let i=Math.floor(scroll/step)-1;i<=Math.ceil((scroll+W)/step);i++){
+   const x=i*step-scroll;
+   if(top){   // bark grain and a few leaves tucked against the branch
+    ctx.strokeStyle='#4a3420';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,base-8-hash(i)*10);ctx.quadraticCurveTo(x+step*.5,base-4-hash(i+3)*14,x+step,base-9-hash(i+1)*10);ctx.stroke();
+    for(let k=0;k<2;k++)extraLeaf(x+10+k*26,base-2,4,12+hash(i*2+k)*6,Math.PI-.5+k,'#7fc265');
+   }else{   // pebbles in the mud and grass tufts along the top
+    ctx.fillStyle='#8f7454';ctx.beginPath();ctx.ellipse(x+12+hash(i)*30,base+18+hash(i*3)*20,5,3,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#5ea544';ctx.lineWidth=2;ctx.beginPath();for(let k=0;k<4;k++){const gx=x+6+k*13+hash(i*5+k)*5;ctx.moveTo(gx,base+3);ctx.lineTo(gx-2+hash(i+k)*4,base-5-hash(i*7+k)*5);}ctx.stroke();
+   }
+  }
+  ctx.restore();
+  ctx.fillStyle=top?'#a7d77c':'#9ad46a';ctx.fillRect(0,base+(top?-5:2),W,3);
+  glow(rail,8+10*pulse);ctx.strokeStyle=rail;ctx.lineWidth=2.5+1.5*pulse+2*orbFlash;ctx.beginPath();ctx.moveTo(0,base);ctx.lineTo(W,base);ctx.stroke();ctx.shadowBlur=0;
+ }
+ // willow fronds hanging from the branch (behind gameplay, short so they never look like walls)
+ ctx.strokeStyle='rgba(126,196,96,.55)';ctx.lineWidth=1.5;const sway=settings.reducedMotion?0:Math.sin(t*1.3)*3;
+ for(let i=Math.floor(scroll/38)-1;i<=Math.ceil((scroll+W)/38);i++){const x=i*38-scroll+hash(i)*20,len=14+hash(i*4.4)*18;ctx.beginPath();ctx.moveTo(x,cTop);ctx.quadraticCurveTo(x+sway,cTop+len*.6,x+sway*.6,cTop+len);ctx.stroke();}
+}
+// open water in the bank. Its top sits low, so the gap reads as a hole you can fall into.
+function pondWaterSpan(x0,x1,seed){
+ if(x1<=x0)return;const clock=settings.reducedMotion?0:t;
+ const g=ctx.createLinearGradient(0,cBot-12,0,cBot+70);g.addColorStop(0,POND_WATER[0]);g.addColorStop(.4,POND_WATER[1]);g.addColorStop(1,POND_WATER[2]);ctx.fillStyle=g;
+ const lip=x=>cBot-10+Math.sin(clock*3+x*.07+seed)*1.5;
+ ctx.beginPath();ctx.moveTo(x0,cBot+90);ctx.lineTo(x0,lip(x0));for(let x=x0+6;x<x1;x+=6)ctx.lineTo(x,lip(x));ctx.lineTo(x1,lip(x1));ctx.lineTo(x1,cBot+90);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#e4fff8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x0,lip(x0));for(let x=x0+6;x<x1;x+=6)ctx.lineTo(x,lip(x));ctx.lineTo(x1,lip(x1));ctx.stroke();
+ ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1.2;for(let k=0;k<Math.floor((x1-x0)/40);k++){const xx=x0+20+k*40+Math.sin(clock*2+k+seed)*5;ctx.beginPath();ctx.moveTo(xx,cBot+8+k%2*10);ctx.lineTo(xx+14,cBot+8+k%2*10);ctx.stroke();}
+ // muddy banks at each end
+ ctx.fillStyle='#5b4029';ctx.fillRect(x0-3,cBot-8,4,40);ctx.fillRect(x1-1,cBot-8,4,40);
+}
+function pondStrip(r,o){
+ ctx.save();
+ if(o.floor){pondWaterSpan(r.x,r.x+r.w,o.seed);ctx.restore();return;}
+ // reed tangle snagged on the branch: a dark, spiky bundle that blocks riding the ceiling
+ const base=cTop,bot=cTop+r.h+4;ctx.fillStyle='#3b5a2a';ctx.fillRect(r.x,base-6,r.w,bot-base+6);
+ ctx.strokeStyle='#22381a';ctx.lineWidth=2.2;ctx.beginPath();
+ for(let x=r.x;x<r.x+r.w;x+=7){const j=hash(o.seed+x*.1)*6;ctx.moveTo(x,base-4);ctx.lineTo(x+9,bot+j);ctx.moveTo(x+8,base-4);ctx.lineTo(x-2,bot+j*.7);}ctx.stroke();
+ ctx.strokeStyle='#c7b35a';ctx.lineWidth=1.3;ctx.beginPath();for(let x=r.x+3;x<r.x+r.w;x+=9){ctx.moveTo(x,bot-2);ctx.lineTo(x+2,bot+7);}ctx.stroke();
+ ctx.fillStyle='#8a5a32';for(let x=r.x+5;x<r.x+r.w-3;x+=16){ctx.beginPath();ctx.ellipse(x,bot+5,2.6,6,0,0,Math.PI*2);ctx.fill();}
+ ctx.restore();
+}
+function lilyPad(o){
+ const x0=sx(o.b),x1=sx(o.b+o.wb);if(x1<-20||x0>W+20)return;
+ ctx.save();pondWaterSpan(x0,x1,o.seed);
+ const k=o.sinkAt===undefined?0:Math.min(1,Math.max(0,(beatPos-(o.sinkAt-SINK_B))/SINK_B)),sunk=o.sunk,gone=sunk?Math.min(1,(t-o.sunkT)*3):0;
+ const w=(x1-x0)/2-6,cx=(x0+x1)/2,wob=sunk||settings.reducedMotion?0:Math.sin(t*(10+k*20))*k*k*1.5,cy=cBot-6+k*k*5+gone*10+wob;
+ if(gone<1){
+  ctx.globalAlpha=1-gone*.85;
+  // shadow, pad, notch and veins. The pad tints yellow-brown as it starts to sink.
+  ctx.fillStyle='rgba(10,60,60,.3)';ctx.beginPath();ctx.ellipse(cx,cy+5,w,9,0,0,Math.PI*2);ctx.fill();
+  const hue=110-k*60,light=42-k*8;ctx.fillStyle=`hsl(${hue},55%,${light}%)`;
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.ellipse(cx,cy,w,9,0,-1.25,Math.PI*1.82);ctx.closePath();ctx.fill();
+  ctx.fillStyle=`hsl(${hue},60%,${light+12}%)`;ctx.beginPath();ctx.moveTo(cx,cy-1);ctx.ellipse(cx,cy-1.5,w-3,7,0,-1.25,Math.PI*1.82);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=`hsl(${hue},50%,${light-8}%)`;ctx.lineWidth=1;ctx.beginPath();for(let a=-2.6;a<=-0.2;a+=.55){ctx.moveTo(cx,cy-1);ctx.lineTo(cx+Math.cos(a+Math.PI)*w*.85,cy-1+Math.sin(a)*-5);}ctx.stroke();
+  if(hash(o.seed)>.45&&k<.5)lotus(cx+w*.55,cy-4,.8);
+  ctx.globalAlpha=1;
+ }
+ if(o.sinkAt!==undefined&&!settings.reducedMotion&&k>.3&&!sunk&&Math.random()<k*.5)parts.push({x:cx+(Math.random()-.5)*w*2,y:cBot-4,vx:0,vy:-40,life:.4,max:.4,size:2,col:'rgba(230,255,250,A)'});
+ if(sunk&&gone<1){ctx.strokeStyle=`rgba(255,255,255,${.7*(1-gone)})`;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx,cBot-6,w*(.6+gone*.5),6+gone*6,0,0,Math.PI*2);ctx.stroke();}
+ ctx.restore();
+}
+function pondWall(r,o,pending){
+ ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
+ const floor=o.floor,g=ctx.createLinearGradient(r.x,0,r.x+r.w,0);
+ if(floor){   // a dense clump of cattails
+  g.addColorStop(0,'#4f8a3e');g.addColorStop(.6,'#2f6b35');g.addColorStop(1,'#1e4a2a');ctx.fillStyle=g;ctx.fillRect(r.x,r.y,r.w,r.h);
+  const n=Math.max(2,Math.round(r.w/9));
+  for(let k=0;k<n;k++){const x=r.x+4+k*(r.w-8)/(n-1),top=r.y+6+hash(o.seed+k)*18;ctx.strokeStyle=k%2?'#7cc35a':'#5aa246';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,r.y+r.h);ctx.lineTo(x+(hash(k+o.seed)-.5)*4,top);ctx.stroke();
+   if(k%2===0){ctx.fillStyle='#7b4a26';ctx.beginPath();ctx.ellipse(x,top+12,3.6,10,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a06a3a';ctx.fillRect(x-1,top+4,1.5,14);}}
+ }else{   // a curtain of willow vines
+  g.addColorStop(0,'#5a8c3c');g.addColorStop(.6,'#3d6e2e');g.addColorStop(1,'#29512a');ctx.fillStyle=g;ctx.fillRect(r.x,r.y,r.w,r.h);
+  const n=Math.max(3,Math.round(r.w/7));
+  for(let k=0;k<n;k++){const x=r.x+3+k*(r.w-6)/(n-1);ctx.strokeStyle=k%2?'#8fd06a':'#6ab152';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,r.y);ctx.quadraticCurveTo(x+4,r.y+r.h*.5,x-1,r.y+r.h);ctx.stroke();
+   for(let y=r.y+10+hash(o.seed+k)*12;y<r.y+r.h-4;y+=22)extraLeaf(x,y,3,9,k%2?2.6:3.6,'#a7df7f');}
+ }
+ ctx.restore();glow('#d6f5a0',8);ctx.strokeStyle=pending?'#fffbe0':'#d6f5a0';ctx.lineWidth=2;if(pending)ctx.setLineDash([8,6]);ctx.strokeRect(r.x+1,r.y+1,Math.max(0,r.w-2),Math.max(0,r.h-2));ctx.setLineDash([]);ctx.shadowBlur=0;
+}
+function dragonfly(r,o){
+ // A mid hazard: a floating driftwood log, with a dragonfly resting on it.
+ if(o.motion){extraMid('pond',r,o);return;}
+ const cx=r.x+r.w/2,cy=r.y+r.h/2;ctx.save();
+ const g=ctx.createLinearGradient(0,r.y,0,r.y+r.h);g.addColorStop(0,'#9a7448');g.addColorStop(.5,'#7a5634');g.addColorStop(1,'#4e3520');
+ ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(r.x,r.y,r.w,r.h,Math.min(12,r.w/3));ctx.fill();
+ ctx.strokeStyle='#5c3f24';ctx.lineWidth=1.5;ctx.beginPath();for(let y=r.y+8;y<r.y+r.h-4;y+=10){ctx.moveTo(r.x+5,y);ctx.quadraticCurveTo(cx,y+3,r.x+r.w-5,y);}ctx.stroke();
+ ctx.fillStyle='#86c25f';ctx.beginPath();ctx.ellipse(cx-r.w*.15,r.y+3,r.w*.3,4,0,0,Math.PI*2);ctx.fill();
+ glow('#e6ffc0',10);ctx.strokeStyle='#e6ffc0';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(r.x+1,r.y+1,r.w-2,r.h-2,Math.min(12,r.w/3));ctx.stroke();ctx.shadowBlur=0;
+ tinyDragonfly(cx+r.w*.15,r.y-4,1.1);
+ ctx.restore();
+}
+function pondFly(x,y,rr){
+ // A plump fly with buzzing wings and a warm glow so it reads against leaves and water.
+ const clock=settings.reducedMotion?0:t,bx=x+Math.sin(clock*13+x)*1.5,by=y+Math.cos(clock*17+x)*1.5;
+ ctx.save();ctx.translate(bx,by);artHalo(0,0,rr*2.2,'rgba(255,240,150,.35)');
+ const flap=settings.reducedMotion?.5:.5+.5*Math.sin(t*60);
+ ctx.fillStyle=`rgba(235,250,255,${.55+.3*flap})`;for(const d of [-1,1]){ctx.beginPath();ctx.ellipse(-1,-rr*.5,rr*.5,rr*(.5+.35*flap),d*.6,0,Math.PI*2);ctx.fill();}
+ ctx.strokeStyle='rgba(60,80,90,.5)';ctx.lineWidth=.8;for(const d of [-1,1]){ctx.beginPath();ctx.ellipse(-1,-rr*.5,rr*.5,rr*(.5+.35*flap),d*.6,0,Math.PI*2);ctx.stroke();}
+ ctx.fillStyle='#232b34';ctx.beginPath();ctx.ellipse(0,0,rr*.85,rr*.6,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#3e7a5a';ctx.beginPath();ctx.ellipse(-rr*.2,-rr*.15,rr*.45,rr*.25,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#d23a3a';ctx.beginPath();ctx.arc(rr*.72,-rr*.1,rr*.32,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+function frog(p){
+ flipXform(p,.3);const air=!p.grounded;
+ // back legs: folded when sitting, stretched out behind while hopping
+ ctx.fillStyle='#3f9a3a';ctx.strokeStyle='#1f5a2a';ctx.lineWidth=1.2;
+ if(air){ctx.beginPath();ctx.ellipse(-12,6,9,3.2,.5,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.ellipse(-19,11,5,2.2,.9,0,Math.PI*2);ctx.fill();}
+ else{ctx.beginPath();ctx.ellipse(-8,8,8,5,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#2f7a2f';ctx.beginPath();ctx.ellipse(-4,13,7,2,0,0,Math.PI*2);ctx.fill();}
+ // body
+ glow('#c8ff9a',8);const body=ctx.createLinearGradient(0,-10,0,12);body.addColorStop(0,'#7fd65a');body.addColorStop(1,'#3e9e3c');ctx.fillStyle=body;
+ ctx.beginPath();ctx.ellipse(0,1,13,10,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#1f5a2a';ctx.lineWidth=1.4;ctx.stroke();
+ ctx.fillStyle='#e7f5b0';ctx.beginPath();ctx.ellipse(3,6,8,4,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#2f7a2f';for(const [sx_,sy_] of [[-6,-3],[-1,-6],[-8,3]]){ctx.beginPath();ctx.arc(sx_,sy_,1.6,0,Math.PI*2);ctx.fill();}
+ // front leg
+ ctx.fillStyle='#3f9a3a';ctx.beginPath();ctx.ellipse(air?10:8,air?9:11,3,air?5:3,air?-.6:0,0,Math.PI*2);ctx.fill();
+ // eyes on top and a wide smile
+ for(const ex of [2,9]){ctx.fillStyle='#7fd65a';ctx.beginPath();ctx.arc(ex,-9,4.6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#1f5a2a';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ex+.5,-9.5,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(ex+1.2,-9.3,1.7,0,Math.PI*2);ctx.fill();}
+ ctx.strokeStyle='#1f5a2a';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(4,0);ctx.quadraticCurveTo(9,3,13,-1);ctx.stroke();
+ ctx.fillStyle='#f4a9c6';ctx.beginPath();ctx.arc(8,-2,1.6,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+function drawTongue(){
+ if(!pondTongue)return;const age=t-pondTongue.t0;if(age>.16||age<0){pondTongue=null;return;}
+ const p=player,mx=PX+PS/2+11,my=p.y+PS/2,k=age<.06?age/.06:1-(age-.06)/.1;
+ const tx=mx+(pondTongue.x-mx)*k,ty=my+(pondTongue.y-my)*k;
+ ctx.save();ctx.lineCap='round';ctx.strokeStyle='#e8768f';ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(tx,ty);ctx.stroke();
+ ctx.fillStyle='#f39ab0';ctx.beginPath();ctx.arc(tx,ty,3.4,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function extraBG(world,scroll){
- const draw=({sky:skyBG,jungle:jungleBG,space:spaceBG,candy:candyBG,volcano:volcanoBG,nightmare:nightmareBG})[world];
+ const draw=({sky:skyBG,jungle:jungleBG,space:spaceBG,candy:candyBG,volcano:volcanoBG,nightmare:nightmareBG,pond:pondBG})[world];
  renderUprightBG(draw,scroll);
 }
 
 function extraEdges(world,scroll,rail,pulse,yMin,yMax){
+ if(world==='pond'){pondEdges(scroll,rail,pulse,yMin,yMax);return;}
  const theme=EXTRA_WORLDS[world];
  for(const top of [true,false]){
   const base=top?cTop:cBot,sign=top?-1:1,far=top?yMin:yMax;
@@ -2807,6 +3083,7 @@ function extraMid(world,r,o){
  ctx.restore();
 }
 function extraPickup(world,x,y,rr){
+ if(world==='pond'){pondFly(x,y,rr);return;}
  ctx.save();ctx.translate(x,y);const c=EXTRA_WORLDS[world];
  if(world==='space'){
   glow('#b2e8ff',18);const points=[];for(let k=0;k<6;k++){const a=k*Math.PI/3;points.push([Math.cos(a)*rr,Math.sin(a)*rr]);}artPoly(points,'#bcc6e9','#edecff',1.2);ctx.shadowBlur=0;ctx.fillStyle='#20334c';ctx.beginPath();ctx.arc(0,0,rr*.65,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8bfff0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,rr*.38,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#d8ffff';ctx.fillRect(-1,-rr*.2,2,rr*.4);ctx.restore();return;
@@ -2850,6 +3127,7 @@ function extraPickup(world,x,y,rr){
  ctx.restore();
 }
 function extraPlayer(world,p){
+ if(world==='pond'){frog(p);return;}
  flipXform(p,world==='candy'?.3:.2);
  if(world==='sky'){
   glow('#fff1c3',10);artPoly([[-13,4],[-5,-3],[7,-8],[14,1],[4,7]],'#f5e3bb','#fff8dc');ctx.shadowBlur=0;artPoly([[-6,2],[-3,-10],[6,1]],'#4e9bb0');artPoly([[0,4],[12,7],[4,10]],'#cc9a56');ctx.fillStyle='#254d63';ctx.beginPath();ctx.arc(6,-1,2.3,0,Math.PI*2);ctx.fill();
@@ -3048,6 +3326,7 @@ function render() {
   for (const o of obs) {
     const r = rect(o);
     if(o.geyser){geyserVent(r,o);continue;}
+    if(o.pad){lilyPad(o);continue;}
     if ((r.off && !o.dart) || r.x > W + 10 || r.x + r.w < -10) continue;
     const c = o.type === 'mid' ? alt : main;
     const pending = o.sw && !o.done;
@@ -3066,6 +3345,7 @@ function render() {
       if (o.type === 'mid') jelly(r, o); else seaWall(r, o, pending);
     } else if (world === 'factory') {
       if(o.press)pistonRow(r,o);else if (o.type === 'mid') factoryBlock(r, o); else factoryWall(r, o, pending);
+    } else if (world === 'pond') { if (o.lava) pondStrip(r, o); else if (o.type === 'mid') dragonfly(r, o); else pondWall(r, o, pending);
     } else if(EXTRA_WORLDS[world]){if(o.dart)dartTrap(r,o);else if(o.lava)lavaPool(r,o);else if(o.type==='mid')extraMid(world,r,o);else extraWall(world,r,o,pending);
     } else {
       ctx.shadowBlur = 0;
@@ -3121,6 +3401,7 @@ function render() {
     else if (tip.ref?.dart) box = [sx(tip.ref.sb) - 26, cTop - 26, 52, cBot - cTop + 52];
     else if (tip.ref?.press) box = [sx(tip.ref.b), cTop, tip.ref.wb * PPB, cBot - cTop];
     else if (tip.ref?.geyser) {const o=tip.ref,h=geyserHeight();box=[sx(o.b),o.floor?cBot-h:cTop,o.wb*PPB,h];}
+    else if (tip.ref?.pad) box = [sx(tip.ref.b), cBot - 34, tip.ref.wb * PPB, 40];
     else if (tip.ref) { const r = rect(tip.ref); if (!r.off) box = [r.x, r.y, r.w, r.h]; }
     else if (tip.cur) box = [sx(tip.cur.b), cTop, tip.cur.wb * PPB, cBot - cTop];
     else box = [0, cTop, W, cBot - cTop];
@@ -3162,7 +3443,7 @@ function render() {
   if (state !== 'dead' && cave) ship(player, main, 0);
   else if (state !== 'dead' && world === 'sea') sub(player);
   else if (state !== 'dead' && world === 'factory') robotPlayer(player);
-  else if(state!=='dead'&&EXTRA_WORLDS[world])extraPlayer(world,player);
+  else if(state!=='dead'&&EXTRA_WORLDS[world]){extraPlayer(world,player);if(world==='pond')drawTongue();}
   else if (state !== 'dead') {
     const p = player;
     const bob = state === 'menu' ? Math.sin(t * 6) * 2 : 0;
@@ -3314,7 +3595,7 @@ function render() {
     ctx.fillStyle = crushed ? 'rgba(255,100,100,0.9)' : 'rgba(255,255,255,0.7)';
     ctx.fillText((daily ? 'DAILY #' + dailyN + '  \u00b7  ' : practiceWorld ? 'PRACTICE  \u00b7  ' : '') + (crushed ? 'CRUSHED  \u00b7  ' : 'COLLISION  \u00b7  ') + 'STAGE ' + stageLabel(shownStage), W / 2, H / 2 - 164);
     ctx.font='500 13px system-ui,sans-serif';ctx.fillStyle='#c7d5e1';
-    const cause=crushed?'Collect orbs to keep the corridor open.':deathHit?.geyser?'Ride opposite the glowing vent. Let its jet pass behind you before flipping back.':deathHit?.lava?'Ride the far side, and flip as each pool ends so you land just past it.':deathHit?.world==='nightmare'&&light<0.5?'Keep your headlight charged: grab the glowing wisps.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.gob?'Watch where the gobstopper lands as it reaches you, and be on the other side.':deathHit?.gate?'In zero gravity, tap to reverse your drift and line up with the gap.':deathHit?.dart?'When a trap glows on your side, flip out of its lane.':deathHit?.sun?'Ride the side the sun weight hangs from, and flip while it swings away.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
+    const cause=crushed?(worldNow()==='pond'?'Eat flies to keep the pond open.':'Collect orbs to keep the corridor open.'):deathHit?.pad?'Lily pads sink soon after you land. Hop up to the branches before yours goes under.':deathHit?.water?'Open water! Ride the branches over it and drop onto the next pad.':deathHit?.reeds?'Reeds tangle the branches. Drop to a lily pad to pass under them.':deathHit?.geyser?'Ride opposite the glowing vent. Let its jet pass behind you before flipping back.':deathHit?.lava?'Ride the far side, and flip as each pool ends so you land just past it.':deathHit?.world==='nightmare'&&light<0.5?'Keep your headlight charged: grab the glowing wisps.':deathHit?.type==='mid'?'Stay on a surface to pass floating hazards.':deathHit?.gob?'Watch where the gobstopper lands as it reaches you, and be on the other side.':deathHit?.gate?'In zero gravity, tap to reverse your drift and line up with the gap.':deathHit?.dart?'When a trap glows on your side, flip out of its lane.':deathHit?.sun?'Ride the side the sun weight hangs from, and flip while it swings away.':deathHit?.press?'Pistons slam on the beat. Flip to the quiet side between slams.':deathHit?.rock?'Cracked rocks fall to the far side. Ride the side they hang from.':'Move to the clear side of the wall.';
     const causes=textLines(cause,W-56,15,550);ctx.font='550 15px system-ui,sans-serif';causes.forEach((line,i)=>ctx.fillText(line,W/2,CY-134+(i-(causes.length-1)/2)*19));
     ctx.font = '700 20px system-ui, sans-serif';
     if (newBest) { ctx.fillStyle = settings.reducedMotion?main:`hsl(${(t * 300) % 360},100%,70%)`; ctx.fillText(daily ? '★ NEW DAILY BEST ★' : '★ NEW BEST ★', W / 2, H / 2 + 20); }
@@ -3371,7 +3652,7 @@ function render() {
       fitText(WORLD_TITLE[worldOf(tr.to)],54,(W-40)/z,'italic 900'); glow(main, 30); ctx.fillStyle = '#fff';
       ctx.fillText(WORLD_TITLE[worldOf(tr.to)], 0, 6);
       ctx.restore(); ctx.shadowBlur = 0;
-      const tip = STAGE_TIP[tr.to] || (tr.to > WORLDS.length ? ((tr.to - 1) % WORLDS.length === 0 ? 'loop ' + (Math.floor((tr.to - 1) / WORLDS.length) + 1) + ' \u00b7 faster now \u00b7 walls blink on the beat' : 'faster now') : '');
+      const tip = POND ? (tr.to > 1 ? 'faster now' : '') : STAGE_TIP[tr.to] || (tr.to > WORLDS.length ? ((tr.to - 1) % WORLDS.length === 0 ? 'loop ' + (Math.floor((tr.to - 1) / WORLDS.length) + 1) + ' \u00b7 faster now \u00b7 walls blink on the beat' : 'faster now') : '');
       if (tip) { fitText(tip,17,W-32,700); ctx.fillStyle = `hsl(${hue},100%,82%)`; ctx.fillText(tip, W / 2, CY + 34); }
       ctx.globalAlpha = 1;
     }
@@ -3412,7 +3693,7 @@ function previewWorld(st) {
   dispHue = hueFor(st); state = 'play'; stageT0 = t; if (MODE === 'music') bpm = 120;
   syncUI(); applyAudioSettings();
 }
-window.Flipside = { previewWorld, toggleMute, audio, isMuted: () => muted, setMuted: v => { muted = v; applyAudioSettings(); syncUI(); } };
+window.Flipside = { startPond: () => { audio(); start(true); cv.focus({ preventScroll: true }); }, previewWorld, toggleMute, audio, isMuted: () => muted, setMuted: v => { muted = v; applyAudioSettings(); syncUI(); } };
 
 setupBoardUI();
 reset();
@@ -3421,6 +3702,6 @@ render();
 requestAnimationFrame(frame);
 
 // debug hook for automated testing
-window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, zero: zeroZones.map(z => ({ x: sx(z.b), w: (z.e - z.b) * PPB })), obs: obs.map(o => ({ ...rect(o), type: o.type, geyser: o.geyser ? { floor:o.floor, b:o.b, wb:o.wb, erupt:o.erupt, end:o.end, warnAt:o.warnAt } : null, gate: o.gate ? { gc: o.gc, floor: o.floor } : null, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked), dart: o.dart ? { aim: o.aim ?? 0, fired: o.fireBeat !== undefined, age: o.aim === undefined ? 0 : (beatPos - o.lockBeat) / (bpm / 60) } : null, rock: o.rock && !o.landed ? (o.final ? 1 : -1) : 0, press: o.press ? { floor: o.floor, at: o.pressAt } : null, sun: o.motion === 'sun' ? { pivot: o.pivot, top: o.anchorTop } : null, gob: o.motion === 'bounce' ? { meet: o.meet, side: o.side } : null, pzx: o.press ? sx(o.b) : 0, pzw: o.press ? o.wb * PPB : 0 })),
+window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, zero: zeroZones.map(z => ({ x: sx(z.b), w: (z.e - z.b) * PPB })), obs: obs.map(o => ({ ...rect(o), type: o.type, pad: !!o.pad, geyser: o.geyser ? { floor:o.floor, b:o.b, wb:o.wb, erupt:o.erupt, end:o.end, warnAt:o.warnAt } : null, gate: o.gate ? { gc: o.gc, floor: o.floor } : null, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked), dart: o.dart ? { aim: o.aim ?? 0, fired: o.fireBeat !== undefined, age: o.aim === undefined ? 0 : (beatPos - o.lockBeat) / (bpm / 60) } : null, rock: o.rock && !o.landed ? (o.final ? 1 : -1) : 0, press: o.press ? { floor: o.floor, at: o.pressAt } : null, sun: o.motion === 'sun' ? { pivot: o.pivot, top: o.anchorTop } : null, gob: o.motion === 'bounce' ? { meet: o.meet, side: o.side } : null, pzx: o.press ? sx(o.b) : 0, pzw: o.press ? o.wb * PPB : 0 })),
   orbs: orbs.filter(o => !o.got).map(o => ({ b: o.b, x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, beat: beatPos, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();

@@ -35,7 +35,7 @@ function prepare(page = 'index.html', { score = 0, seeds = false } = {}) {
       'orbsGot: runStats ? runStats.orbs : 0, seeds: obs.map(o => [Math.round(o.seed * 1000), o.st, o.type, o.floor ? 1 : 0, o.passed ? 1 : 0]), obs: obs.map(o => ({ ...rect(o), type: o.type,');
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flipside-'));
-  for (const f of ['index.html', 'world-preview.html', 'music-preview.html', 'game.css']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
+  for (const f of ['index.html', 'world-preview.html', 'music-preview.html', 'pond-preview.html', 'game.css']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
   fs.writeFileSync(path.join(dir, 'game.js'), s);
   return 'file://' + path.join(dir, page);
 }
@@ -136,7 +136,7 @@ async function installBot(page, { chase = 1, skip = 0 } = {}) {
       const tf = (-V + Math.sqrt(V * V + 2 * G * gf * D)) / (G * gf), reach = s.speed * tf;
       if (s.obs.some(r => !r.off && r.x < x1 + 4 && r.x + r.w > x0 - 4)) return;
       const clear = !s.obs.some(r => !r.off && r.x < x1 + reach + 10 && r.x + r.w > x0 - 4);
-      const wall = s.obs.filter(r => r.type === 'wall' && r.x + r.w > x0).sort((a, b) => a.x - b.x)[0];
+      const wall = s.obs.filter(r => r.type === 'wall' && !(r.pad && r.off) && r.x + r.w > x0).sort((a, b) => a.x - b.x)[0];
       if (wall) {
         // a loose cave rock blocks the surface it will land on, not the one it hangs from
         const blocks = wall.rock ? wall.rock === (onFloor ? 1 : -1) : onFloor ? wall.y + wall.h >= s.cBot - 1 : wall.y <= s.cTop + 1;

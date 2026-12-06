@@ -2,13 +2,14 @@
 // A crush is normal. A collision means a bot met something it could not avoid,
 // which may be an unfair layout: the last second of play is printed for it.
 //
-//   node tools/fairness.js [--runs 4] [--secs 150] [--start 0] [--chase 1]
+//   node tools/fairness.js [--runs 4] [--secs 150] [--start 0] [--chase 1] [--page index.html]
 //
 // --start  begin at this score (and its stage), e.g. 240 for stage 3-2
 // --chase  chance the bot goes for orbs on the far surface: 1 = always, 0 = never
+// --page   which page to play, e.g. pond-preview.html for the Lily Pond preview
 // Exits with code 1 if any run ended in a collision.
 const { args, prepare, startRun, installBot, chromium } = require('./lib');
-const o = args({ runs: 4, secs: 150, start: 0, chase: 1 });
+const o = args({ runs: 4, secs: 150, start: 0, chase: 1, page: 'index.html' });
 
 async function run(id, url) {
   const browser = await chromium.launch();
@@ -28,7 +29,7 @@ async function run(id, url) {
 }
 
 (async () => {
-  const url = prepare('index.html', { score: o.start });
+  const url = prepare(o.page, { score: o.start });
   console.log(`${o.runs} runs, ${o.secs}s each, starting at ${o.start} points, chase ${o.chase}`);
   const results = await Promise.all(Array.from({ length: o.runs }, (_, i) => run(i + 1, url)));
   let collisions = 0;
