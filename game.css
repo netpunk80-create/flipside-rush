@@ -77,3 +77,13 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 @media (prefers-reduced-motion:reduce){.rotate-phone{animation:none;transform:rotate(-90deg)}}
 #board-list .name.has-tag{display:flex;align-items:center;gap:6px}#board-list .has-tag span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #board-list .upright-tag{flex:none;padding:1px 5px;border-radius:5px;background:#c58bff33;color:#e2c6ff;font-size:10px;font-weight:700;letter-spacing:.5px;vertical-align:1px}
+/* Feedback: toolbar button (highlighted after a crash) and the form. */
+.tools button#feedback-open.attention{background:#5fe3ff;color:#06121e;border-color:#5fe3ff}
+#feedback-rating{display:flex;justify-content:space-between;gap:6px;margin:16px 0 12px}
+#feedback-rating button{flex:1 1 0;min-width:0;padding:0;min-height:48px;font-size:min(26px,6.5vw);line-height:1;border-radius:12px;border:1px solid #a8d6ed33;background:#101726;cursor:pointer;filter:grayscale(.6);opacity:.75}
+#feedback-rating button[aria-checked="true"]{filter:none;opacity:1;background:#1d3550;border-color:#5fe3ff;box-shadow:0 0 0 2px #5fe3ff55}
+#feedback-text{width:100%;box-sizing:border-box;font:15px/1.4 system-ui,sans-serif;padding:10px;border-radius:10px;background:#0b1220;color:#e8faff;border:1px solid #a8d6ed44;resize:vertical}
+#feedback-context{display:block;margin-top:8px}
+#feedback-error{color:#ff9aa5;font-size:13px;margin:8px 0 0;min-height:0}#feedback-error:empty{display:none}
+@media(max-width:450px){#sound-button,#feedback-open{font-size:15px;padding-inline:7px}}
+@media(max-width:350px){#sound-button,#feedback-open{padding-inline:4px;font-size:14px}.toolbar{left:6px;right:6px}}

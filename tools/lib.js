@@ -29,6 +29,8 @@ function prepare(page = 'index.html', { score = 0, seeds = false } = {}) {
   // through the warp), and reports whether the player has passed it.
   if (seeds) {
     sub('o.passed=false;o.seed=genRandom()*1000;', 'o.passed=false;o.seed=genRandom()*1000;o.st=st;');
+    // World hazards (geysers, lava, gates, darts, ...) are pushed straight from planNext too.
+    s = s.split('passed:false,seed:genRandom()*1000,phrase:patternName').join('passed:false,st,seed:genRandom()*1000,phrase:patternName');
     sub('obs: obs.map(o => ({ ...rect(o), type: o.type,',
       'orbsGot: runStats ? runStats.orbs : 0, seeds: obs.map(o => [Math.round(o.seed * 1000), o.st, o.type, o.floor ? 1 : 0, o.passed ? 1 : 0]), obs: obs.map(o => ({ ...rect(o), type: o.type,');
   }

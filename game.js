@@ -456,10 +456,14 @@ function gateStart(go) {
   document.getElementById('rotate-panel').hidden = false; syncUI();
   document.getElementById('rotate-upright').focus({preventScroll:true});
 }
+const narrowBar = matchMedia('(max-width: 450px)');
+narrowBar.addEventListener?.('change', () => syncUI());
 function syncUI() {
   const ia = document.getElementById('inapp'); if (ia) ia.hidden = !(inAppBrowser && MODE === 'game' && state === 'menu' && !inAppDismissed && !openDialog);
   document.getElementById('pause-button').hidden = state !== 'play';
-  const sound = document.getElementById('sound-button'); sound.textContent = muted ? 'Sound off' : 'Sound on';
+  const fb = document.getElementById('feedback-open'); if (fb) { fb.textContent = narrowBar.matches ? '\u{1F4AC}' : 'Feedback'; fb.hidden = state === 'play' || MODE !== 'game'; fb.classList.toggle('attention', state === 'dead'); }
+  // Narrow phones: Sound and Feedback show as icons so the toolbar fits (their aria-labels keep the full names).
+  const sound = document.getElementById('sound-button'); sound.textContent = narrowBar.matches ? (muted ? '\u{1F507}' : '\u{1F50A}') : muted ? 'Sound off' : 'Sound on';
   sound.setAttribute('aria-pressed',String(muted)); sound.setAttribute('aria-label',muted ? 'Unmute sound' : 'Mute sound');
   document.getElementById('pause-panel').hidden = !paused || !!openDialog;
   document.getElementById('lesson').hidden = !tutorial || paused;
@@ -487,21 +491,57 @@ function setPaused(value, reason = 'Take a breath. Your run is waiting.') {
   if (value && !openDialog) document.getElementById('resume-button').focus();
   else if (!value) cv.focus({preventScroll:true});
 }
+// ----- Feedback: a toolbar button on the title and end screens opens a short form. It goes to the
+// leaderboard server with a few details about the last run, shown to the player before sending.
+let lastRun = null, feedbackRating = 0;
+const hitKind = h => !h ? '' : h.geyser ? 'geyser' : h.lava ? 'lava' : h.gob ? 'gobstopper' : h.gate ? 'zero-g gate' : h.dart ? 'dart' : h.sun ? 'sun weight' : h.press ? 'piston' : h.rock ? 'rock' : h.type === 'mid' ? 'floating hazard' : h.type || 'wall';
+function feedbackContext() {
+  const ctx = { from: state === 'dead' ? 'end screen' : 'menu', device: coarse.matches ? 'touch' : 'mouse', upright: vertical, screen: `${innerWidth}x${innerHeight}`,
+    browser: navigator.userAgent.slice(0, 200), reducedMotion: settings.reducedMotion, best, bestStage };
+  if (lastRun) ctx.run = lastRun;
+  return ctx;
+}
+function prepareFeedback() {
+  const r = lastRun, ctxText = r ? `Stage ${stageLabel(r.stage)}, score ${r.score}, ${r.end === 'crushed' ? 'crushed' : 'hit ' + (/^[aeiou]/.test(r.hit) ? 'an ' : 'a ') + r.hit}${r.daily ? `, Daily #${r.daily}` : r.practice ? ', practice' : ''}` : '';
+  document.getElementById('feedback-context').textContent = 'Sent along to help: ' + (ctxText ? 'your last run (' + ctxText + '), ' : '') +
+    `your ${coarse.matches ? 'device held ' + (vertical ? 'upright' : 'sideways') : 'browser'}, and screen size.` + (playerName() ? ` Your leaderboard name, ${playerName()}.` : ' No name or account.');
+  document.getElementById('feedback-error').textContent = '';
+}
+function setFeedbackRating(n) {
+  feedbackRating = n;
+  for (const b of document.querySelectorAll('#feedback-rating button')) b.setAttribute('aria-checked', String(+b.dataset.rate === n));
+}
+async function sendFeedback() {
+  const text = document.getElementById('feedback-text').value.trim(), err = document.getElementById('feedback-error'), btn = document.getElementById('feedback-send');
+  if (!text && !feedbackRating) { err.textContent = 'Pick a face or write a few words first.'; return; }
+  btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
+  try {
+    const res = await fetch(`${LEADERBOARD_URL}/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ device: deviceId(), name: playerName(), rating: feedbackRating || null, text, context: feedbackContext() }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Could not send right now. Your note is still here; try again in a moment.');
+    document.getElementById('feedback-text').value = ''; setFeedbackRating(0); closeDialog(); notify('Thanks! Your feedback was sent.');
+  } catch (e) {
+    err.textContent = e instanceof TypeError ? 'Could not reach the server. Check your connection and try again; your note is still here.' : e.message;
+  } finally { btn.disabled = false; btn.textContent = 'Send'; }
+}
 function showDialog(name) {
   previousFocus = document.activeElement; openDialog = name;
   if (state === 'play') setPaused(true);
   document.getElementById('settings-panel').hidden = name !== 'settings';
   document.getElementById('goals-panel').hidden = name !== 'goals';
   const wp = document.getElementById('worlds-panel'); if (wp) wp.hidden = name !== 'worlds';
+  const fp = document.getElementById('feedback-panel'); if (fp) fp.hidden = name !== 'feedback';
   if (name === 'goals') renderGoals();
   if (name === 'worlds') renderWorlds();
+  if (name === 'feedback') prepareFeedback();
   syncUI();document.getElementById(name+'-panel').querySelector('.panel').scrollTop=0;
   document.getElementById(name === 'settings' ? 'music-volume' : name + '-title').focus({preventScroll:true});
 }
 function syncUprightSetting() { const b = document.getElementById('upright-setting'); if (b) b.checked = !settings.upright; }
 function closeDialog() {
   document.getElementById('settings-panel').hidden = true; document.getElementById('goals-panel').hidden = true; document.getElementById('share-panel').hidden = true;
-  for (const id of ['board-panel', 'name-panel', 'worlds-panel', 'rotate-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
+  for (const id of ['board-panel', 'name-panel', 'worlds-panel', 'rotate-panel', 'feedback-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
   openDialog = ''; syncUI();
   if (paused) document.getElementById('resume-button').focus();
   else if (previousFocus?.isConnected) previousFocus.focus();
@@ -636,6 +676,13 @@ function initUI() {
     document.getElementById('worlds-full-run').onclick = () => { practiceWorld = 0; closeDialog(); audio(); goLandscape(); start(true, false); cv.focus({preventScroll:true}); };
   }
   document.getElementById('settings-close').onclick = closeDialog;
+  if (document.getElementById('feedback-panel')) {
+    document.getElementById('feedback-open').onclick = () => showDialog('feedback');
+    document.getElementById('feedback-close-top').onclick = closeDialog;
+    document.getElementById('feedback-cancel').onclick = closeDialog;
+    document.getElementById('feedback-send').onclick = sendFeedback;
+    document.getElementById('feedback-rating').onclick = e => { const b = e.target.closest('[data-rate]'); if (b) setFeedbackRating(+b.dataset.rate === feedbackRating ? 0 : +b.dataset.rate); };
+  }
   document.getElementById('goals-close').onclick = closeDialog;
   document.getElementById('settings-close-top').onclick = closeDialog;
   document.getElementById('goals-close-top').onclick = closeDialog;
@@ -672,7 +719,7 @@ function initUI() {
   addEventListener('keydown',e=>{
     if(e.key==='Tab'&&(openDialog||paused)){
       const panel=document.getElementById(openDialog ? openDialog+'-panel' : 'pause-panel');
-      const focusable=[...panel.querySelectorAll('button:not(:disabled), input')];const first=focusable[0],end=focusable.at(-1);
+      const focusable=[...panel.querySelectorAll('button:not(:disabled), input, textarea')];const first=focusable[0],end=focusable.at(-1);
       if(!focusable.includes(document.activeElement)){e.preventDefault();(e.shiftKey?end:first).focus();}
       else if(e.shiftKey&&document.activeElement===first){e.preventDefault();end.focus();}
       else if(!e.shiftKey&&document.activeElement===end){e.preventDefault();first.focus();}
@@ -1475,6 +1522,8 @@ function addPoint(x, y, label, pts = 1) {
 function die(byCrush, hit = null) {
   if(tutorial){lessonPhase(4);return;}
   deathHit=hit;retryQueued=false;
+  lastRun = { stage: shownStage, world: worldOf(shownStage), score, progress, end: byCrush ? 'crushed' : 'collision', hit: byCrush ? '' : hitKind(hit),
+    daily: daily && !practice ? dailyN : 0, practice: !!practiceWorld, upright: !!runStats?.upright, secs: Math.round(runStats?.real || 0), orbs: runStats?.orbs || 0 };
   state = 'dead'; crushed = !!byCrush; deadT = 0; shake = 20; flash = 1;
   const cx = PX + PS / 2, cy = player.y + PS / 2;
   burst(cx, cy, 60, hueNow(), 520, 0.9, 5);
@@ -1524,6 +1573,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (e.repeat) return;
   if(e.code==='Escape') {e.preventDefault();if(openDialog)closeDialog();else setPaused(!paused);return;}
+  if(e.target.closest?.('textarea, input:not([type=checkbox]):not([type=range])'))return;   // typing in a text box: letters are letters
   if(e.code==='KeyP'){e.preventDefault();if(!openDialog)setPaused(!paused);return;}
   if(e.code!=='KeyM'&&e.target.closest?.('input, button, a, select'))return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'Enter'].includes(e.code)) { e.preventDefault(); press(-1, -1); }

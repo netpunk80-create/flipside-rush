@@ -44,6 +44,7 @@ Try `world-preview.html#volcano` or `world-preview.html#nightmare`, and use `mus
 - **Near misses pay 3 points instead of 1:** flip off a wall's surface at the last moment (**+3 LATE!**), skim something you flipped toward before it reached you (**+3 CLOSE!**), or flip while an obstacle is still beside you and skim its back corner on the way out (**+3 EARLY!**). Riding a surface past a wall never counts. Stages and speed follow obstacles and orbs passed, so bonus points raise your score without speeding up the game.
 - **M** toggles sound.
 - **P**, **Escape**, or the **Pause** button pauses and resumes. Switching away pauses automatically.
+- **Feedback:** the **Feedback** button (💬 on narrow phones) on the title and end screens opens a short form: a 1-5 face and an optional comment. It sends a few details about the last run so problems can be reproduced; the form lists exactly what is sent. Read it at `https://flipside-leaderboard.flipside-rush.workers.dev/feedback` with the feedback key (see `server/README.md`).
 - **Settings** offers separate music/effect volume and reduced motion. **Goals** unlocks optional trails.
 - **Worlds** lets you practice any world you have reached in a run. Practice runs are unranked, and a retry restarts the same world; **Full run from world 1** returns to normal play.
 - A safe tutorial runs the first time you play. Skip it or replay it from Settings.

@@ -30,7 +30,7 @@
 <canvas id="c" tabindex="0" aria-label="Flipside Rush. Tap or press Space to flip gravity. P pauses the game."></canvas>
 <header class="toolbar">
   <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button><button id="worlds-open" aria-label="Practice a world you have reached">Worlds</button></div>
-  <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
+  <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="feedback-open" aria-label="Send feedback">Feedback</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
 </header>
 <aside id="inapp" role="note" hidden>
   <strong>Opened inside Facebook?</strong>
@@ -76,6 +76,17 @@
   <p id="rotate-copy">Flipside Rush plays best sideways. Your run starts as soon as you turn.</p>
   <small>Upright works too, but you see less of the track ahead, so it is harder. Experienced players welcome.</small>
   <footer><button id="rotate-upright">Play upright (harder)</button></footer>
+</div></section>
+<section id="feedback-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="feedback-title" hidden><div class="panel">
+  <button class="close-panel" id="feedback-close-top" aria-label="Close feedback">×</button>
+  <h1 id="feedback-title" tabindex="-1">How's it going?</h1><p>Tell us what you liked, what felt unfair, or what broke. Every note gets read.</p>
+  <div id="feedback-rating" role="radiogroup" aria-label="How fun was that?">
+    <button type="button" role="radio" aria-checked="false" data-rate="1" aria-label="1 of 5: not fun">😣</button><button type="button" role="radio" aria-checked="false" data-rate="2" aria-label="2 of 5">🙁</button><button type="button" role="radio" aria-checked="false" data-rate="3" aria-label="3 of 5: okay">😐</button><button type="button" role="radio" aria-checked="false" data-rate="4" aria-label="4 of 5">🙂</button><button type="button" role="radio" aria-checked="false" data-rate="5" aria-label="5 of 5: loved it">😄</button>
+  </div>
+  <textarea id="feedback-text" maxlength="1000" rows="4" aria-label="Your feedback" placeholder="What happened? What would make it better? (optional)"></textarea>
+  <small id="feedback-context"></small>
+  <p id="feedback-error" role="alert"></p>
+  <footer><button id="feedback-cancel">Cancel</button><button id="feedback-send" class="primary">Send</button></footer>
 </div></section>
 <div id="notice" role="status" hidden></div>
 <script src="game.js"></script>

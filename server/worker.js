@@ -2,6 +2,8 @@
 //
 //   GET  /daily/:day?device=ID   today's top 50, the total, and this device's rank
 //   POST /daily/:day             { device, name, score, progress, stage, duration, upright? }
+//   POST /feedback               { device, name?, rating?, text?, context } from the in-game form
+//   GET  /feedback               private viewer page; GET /feedback/list needs the FEEDBACK_KEY secret
 //
 // Scores are checked for plausibility (basic anti-cheat); each device keeps its best
 // score per day. Replay verification is planned before a public launch (see README).
@@ -81,11 +83,92 @@ async function submit(request, env, day, origin) {
   return reply(await standing(env.DB, day, device), 200, origin);
 }
 
+// ----- Player feedback -----
+const MAX_FEEDBACK_PER_DAY = 20;                      // per device, rolling 24 hours
+async function sendFeedback(request, env, origin) {
+  const text = await request.text();
+  if (text.length > 6000) return reply({ error: 'too large', message: 'That note is too long.' }, 413, origin);
+  let b; try { b = JSON.parse(text); } catch { return reply({ error: 'bad json' }, 400, origin); }
+  const { device, rating } = b;
+  if (typeof device !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(device)) return reply({ error: 'device' }, 400, origin);
+  if (rating !== null && rating !== undefined && !isInt(rating, 1, 5)) return reply({ error: 'fields' }, 400, origin);
+  const note = typeof b.text === 'string' ? b.text.normalize('NFC').trim().slice(0, 1000) : '';
+  if (!note && !rating) return reply({ error: 'empty', message: 'Pick a face or write a few words first.' }, 400, origin);
+  const name = typeof b.name === 'string' ? b.name.trim().slice(0, 16) : '';
+  const context = JSON.stringify(b.context && typeof b.context === 'object' ? b.context : {}).slice(0, 2000);
+  const recent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE device = ? AND created > ?').bind(device, Date.now() - 86400000).first()).n;
+  if (recent >= MAX_FEEDBACK_PER_DAY) return reply({ error: 'limit', message: 'Thanks for all the feedback! You can send more tomorrow.' }, 429, origin);
+  await env.DB.prepare('INSERT INTO feedback (created, device, name, rating, text, context) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(Date.now(), device, name, rating || null, note, context).run();
+  return reply({ ok: true }, 200, origin);
+}
+// Constant-time comparison so the key can't be guessed from response times.
+function sameKey(given, key) {
+  if (!key || typeof given !== 'string' || given.length !== key.length) return false;
+  let d = 0; for (let i = 0; i < key.length; i++) d |= given.charCodeAt(i) ^ key.charCodeAt(i);
+  return d === 0;
+}
+async function listFeedback(request, env) {
+  const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
+  if (!env.FEEDBACK_KEY) return new Response(JSON.stringify({ error: 'The FEEDBACK_KEY secret is not set.' }), { status: 503, headers });
+  const given = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!sameKey(given, env.FEEDBACK_KEY)) return new Response(JSON.stringify({ error: 'Wrong key.' }), { status: 401, headers });
+  const rows = (await env.DB.prepare('SELECT id, created, name, rating, text, context FROM feedback ORDER BY id DESC LIMIT 500').all()).results;
+  return new Response(JSON.stringify({ rows }), { headers });
+}
+const VIEWER = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Flipside Rush feedback</title><style>
+[hidden]{display:none!important}body{margin:0;background:#0a1020;color:#e6f3fa;font:15px/1.45 system-ui,sans-serif}main{max-width:820px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:22px;margin:0 0 4px}#sum{color:#9fb6c8;margin:0 0 16px}form{display:flex;gap:8px;margin:14px 0}
+input,select,button{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid #5fe3ff55;background:#111a2e;color:inherit}button{background:#5fe3ff;color:#06121e;font-weight:700;cursor:pointer}
+input{flex:1}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}.bar label{color:#9fb6c8;font-size:13px}
+article{background:#111a2e;border:1px solid #ffffff14;border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.face{font-size:22px}.when{color:#9fb6c8;font-size:13px}.who{font-weight:700}
+.text{white-space:pre-wrap;margin:6px 0;overflow-wrap:anywhere}.text:empty{display:none}.ctx{color:#8fa8be;font-size:12.5px}
+details{margin-top:4px}summary{cursor:pointer;color:#8fa8be;font-size:12px}pre{white-space:pre-wrap;font-size:12px;color:#b9cbda;overflow-wrap:anywhere}
+#err{color:#ff9aa5}</style></head><body><main>
+<h1>Flipside Rush feedback</h1><p id="sum">Enter your feedback key to read what players sent.</p>
+<form id="f"><input id="k" type="password" autocomplete="current-password" placeholder="Feedback key" aria-label="Feedback key"><button>Show</button></form>
+<p id="err" role="alert"></p>
+<div class="bar" hidden id="bar"><label>Show <select id="filt"><option value="">all</option><option value="text">with a comment</option><option value="low">low ratings (1-2)</option><option value="high">high ratings (4-5)</option></select></label><button type="button" id="out">Forget key</button></div>
+<div id="list"></div>
+<script>
+const $=id=>document.getElementById(id),FACES=['','\\u{1F623}','\\u{1F641}','\\u{1F610}','\\u{1F642}','\\u{1F604}'];let rows=[];
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+function describe(c){const r=c.run,bits=[];if(r)bits.push('Stage '+r.stage+' ('+r.world+')','score '+r.score,r.end==='crushed'?'crushed':'hit '+(r.hit||'something'),r.daily?'Daily #'+r.daily:r.practice?'practice':'',r.upright?'played upright':'');
+ bits.push(c.device==='touch'?'phone/tablet held '+(c.upright?'upright':'sideways'):c.device?'computer':'',c.from?'sent from the '+c.from:'');return bits.filter(Boolean).join(' \\u00b7 ');}
+function render(){const f=$('filt').value,list=$('list');list.replaceChildren();
+ const shown=rows.filter(r=>!f||(f==='text'?r.text:f==='low'?r.rating&&r.rating<=2:r.rating>=4));
+ const rated=rows.filter(r=>r.rating),avg=rated.length?(rated.reduce((a,r)=>a+r.rating,0)/rated.length).toFixed(1):'-';
+ $('sum').textContent=rows.length+' notes \\u00b7 average rating '+avg+(rated.length?' from '+rated.length:'')+(shown.length!==rows.length?' \\u00b7 showing '+shown.length:'');
+ for(const r of shown){let c={};try{c=JSON.parse(r.context)}catch(e){}const a=el('article'),top=el('div','top');
+  top.append(el('span','face',FACES[r.rating]||'\\u{1F4AC}'),el('span','who',r.name||'Anonymous'),el('span','when',new Date(r.created).toLocaleString()));
+  const d=el('details');d.append(el('summary',null,'all details'),el('pre',null,JSON.stringify(c,null,2)));
+  a.append(top,el('div','text',r.text),el('div','ctx',describe(c)),d);list.append(a);}}
+async function load(){const key=$('k').value.trim();if(!key)return;$('err').textContent='';
+ const res=await fetch('/feedback/list',{headers:{authorization:'Bearer '+key}}).catch(()=>null);
+ const data=res?await res.json().catch(()=>({})):{error:'Could not reach the server.'};
+ if(!res||!res.ok){$('err').textContent=data.error||'Something went wrong.';return;}
+ localStorage.setItem('fr_feedback_key',key);rows=data.rows;$('f').hidden=true;$('bar').hidden=false;render();}
+$('f').onsubmit=e=>{e.preventDefault();load();};$('filt').onchange=render;
+$('out').onclick=()=>{localStorage.removeItem('fr_feedback_key');location.reload();};
+const saved=localStorage.getItem('fr_feedback_key');if(saved){$('k').value=saved;load();}
+</script></main></body></html>`;
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
-    const url = new URL(request.url), m = url.pathname.match(/^\/daily\/(\d{1,6})$/);
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === '/feedback' && request.method === 'POST') return await sendFeedback(request, env, origin);
+      if (url.pathname === '/feedback' && request.method === 'GET') return new Response(VIEWER, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+        'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer' } });
+      if (url.pathname === '/feedback/list' && request.method === 'GET') return await listFeedback(request, env);
+    } catch (e) {
+      return reply({ error: 'server' }, 500, origin);
+    }
+    const m = url.pathname.match(/^\/daily\/(\d{1,6})$/);
     if (!m) return reply({ ok: true, service: 'Flipside Rush leaderboard' }, url.pathname === '/' ? 200 : 404, origin);
     const day = +m[1], today = utcDay();
     if (day < today - 1 || day > today + 1) return reply({ error: 'day', message: 'That daily challenge is not open.' }, 400, origin);
