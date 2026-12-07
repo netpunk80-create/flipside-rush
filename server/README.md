@@ -37,7 +37,7 @@ The key is the Worker secret `FEEDBACK_KEY`. To change it (for example if it lea
 npx wrangler secret put FEEDBACK_KEY
 ```
 
-To delete feedback, use the D1 console: `DELETE FROM feedback WHERE id = 12;`
+Each note has an **Archive** button, which moves it to the **Archived** tab. There you can **Restore** it to the inbox or **Delete forever** (asks first; no undo).
 
 ## Removing an entry
 
@@ -59,7 +59,7 @@ CLOUDFLARE_API_TOKEN=... npx wrangler deploy
 
 `schema.sql` creates the table (`npx wrangler d1 execute flipside-leaderboard --remote --file schema.sql`). It has already been applied.
 
-Schema changes for an existing database live in `migrations/` and are applied the same way (`--file migrations/0001_upright.sql`), before deploying the worker that uses them. `0001_upright.sql` adds the upright badge column; `0002_feedback.sql` adds the feedback table.
+Schema changes for an existing database live in `migrations/` and are applied the same way (`--file migrations/0001_upright.sql`), before deploying the worker that uses them. `0001_upright.sql` adds the upright badge column; `0002_feedback.sql` adds the feedback table; `0003_feedback_archive.sql` adds the archived flag (run it once only).
 
 ## Privacy
 

@@ -4,6 +4,7 @@
 //   POST /daily/:day             { device, name, score, progress, stage, duration, upright? }
 //   POST /feedback               { device, name?, rating?, text?, context } from the in-game form
 //   GET  /feedback               private viewer page; GET /feedback/list needs the FEEDBACK_KEY secret
+//   POST /feedback/manage        { id, action: archive | restore | delete }, also needs the FEEDBACK_KEY secret
 //
 // Scores are checked for plausibility (basic anti-cheat); each device keeps its best
 // score per day. Replay verification is planned before a public launch (see README).
@@ -108,13 +109,29 @@ function sameKey(given, key) {
   let d = 0; for (let i = 0; i < key.length; i++) d |= given.charCodeAt(i) ^ key.charCodeAt(i);
   return d === 0;
 }
-async function listFeedback(request, env) {
-  const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
-  if (!env.FEEDBACK_KEY) return new Response(JSON.stringify({ error: 'The FEEDBACK_KEY secret is not set.' }), { status: 503, headers });
+const ownerHeaders = { 'content-type': 'application/json', 'cache-control': 'no-store' };
+const ownerReply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: ownerHeaders });
+// Returns an error response unless the request carries the FEEDBACK_KEY secret.
+function checkOwner(request, env) {
+  if (!env.FEEDBACK_KEY) return ownerReply({ error: 'The FEEDBACK_KEY secret is not set.' }, 503);
   const given = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!sameKey(given, env.FEEDBACK_KEY)) return new Response(JSON.stringify({ error: 'Wrong key.' }), { status: 401, headers });
-  const rows = (await env.DB.prepare('SELECT id, created, name, rating, text, context FROM feedback ORDER BY id DESC LIMIT 500').all()).results;
-  return new Response(JSON.stringify({ rows }), { headers });
+  return sameKey(given, env.FEEDBACK_KEY) ? null : ownerReply({ error: 'Wrong key.' }, 401);
+}
+async function listFeedback(request, env) {
+  const denied = checkOwner(request, env); if (denied) return denied;
+  const rows = (await env.DB.prepare('SELECT id, created, name, rating, text, context, archived FROM feedback ORDER BY id DESC LIMIT 500').all()).results;
+  return ownerReply({ rows });
+}
+// Archive hides a note from the inbox, restore brings it back, delete removes it for good.
+async function manageFeedback(request, env) {
+  const denied = checkOwner(request, env); if (denied) return denied;
+  let b; try { b = JSON.parse(await request.text()); } catch { return ownerReply({ error: 'bad json' }, 400); }
+  if (!Number.isInteger(b.id) || b.id < 1) return ownerReply({ error: 'id' }, 400);
+  const sql = { archive: 'UPDATE feedback SET archived = 1 WHERE id = ?', restore: 'UPDATE feedback SET archived = 0 WHERE id = ?',
+    delete: 'DELETE FROM feedback WHERE id = ?' }[b.action];
+  if (!sql) return ownerReply({ error: 'action' }, 400);
+  const res = await env.DB.prepare(sql).bind(b.id).run();
+  return ownerReply({ ok: true, changed: res.meta?.changes ?? 0 });
 }
 const VIEWER = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Flipside Rush feedback</title><style>
@@ -126,25 +143,40 @@ article{background:#111a2e;border:1px solid #ffffff14;border-radius:12px;padding
 .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.face{font-size:22px}.when{color:#9fb6c8;font-size:13px}.who{font-weight:700}
 .text{white-space:pre-wrap;margin:6px 0;overflow-wrap:anywhere}.text:empty{display:none}.ctx{color:#8fa8be;font-size:12.5px}
 details{margin-top:4px}summary{cursor:pointer;color:#8fa8be;font-size:12px}pre{white-space:pre-wrap;font-size:12px;color:#b9cbda;overflow-wrap:anywhere}
-#err{color:#ff9aa5}</style></head><body><main>
+#err{color:#ff9aa5}.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.acts button{padding:6px 11px;font-size:13px;background:#1b2740;color:#cfe9f5;border-color:#ffffff25}
+.acts button.danger{background:#3a1620;color:#ffb3bd;border-color:#ff7b8a66}.acts button:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px}.tabs button{background:#1b2740;color:#cfe9f5;border-color:#ffffff25}.tabs button[aria-pressed="true"]{background:#5fe3ff;color:#06121e}</style></head><body><main>
 <h1>Flipside Rush feedback</h1><p id="sum">Enter your feedback key to read what players sent.</p>
 <form id="f"><input id="k" type="password" autocomplete="current-password" placeholder="Feedback key" aria-label="Feedback key"><button>Show</button></form>
 <p id="err" role="alert"></p>
-<div class="bar" hidden id="bar"><label>Show <select id="filt"><option value="">all</option><option value="text">with a comment</option><option value="low">low ratings (1-2)</option><option value="high">high ratings (4-5)</option></select></label><button type="button" id="out">Forget key</button></div>
+<div class="bar" hidden id="bar"><div class="tabs"><button type="button" id="tab-inbox" aria-pressed="true">Inbox</button><button type="button" id="tab-arch" aria-pressed="false">Archived</button></div><label>Show <select id="filt"><option value="">all</option><option value="text">with a comment</option><option value="low">low ratings (1-2)</option><option value="high">high ratings (4-5)</option></select></label><button type="button" id="out" style="background:#1b2740;color:#cfe9f5;border-color:#ffffff25;margin-left:auto">Forget key</button></div>
 <div id="list"></div>
 <script>
-const $=id=>document.getElementById(id),FACES=['','\\u{1F623}','\\u{1F641}','\\u{1F610}','\\u{1F642}','\\u{1F604}'];let rows=[];
+const $=id=>document.getElementById(id),FACES=['','\\u{1F623}','\\u{1F641}','\\u{1F610}','\\u{1F642}','\\u{1F604}'];let rows=[],view='inbox';
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function describe(c){const r=c.run,bits=[];if(r)bits.push('Stage '+r.stage+' ('+r.world+')','score '+r.score,r.end==='crushed'?'crushed':'hit '+(r.hit||'something'),r.daily?'Daily #'+r.daily:r.practice?'practice':'',r.upright?'played upright':'');
  bits.push(c.device==='touch'?'phone/tablet held '+(c.upright?'upright':'sideways'):c.device?'computer':'',c.from?'sent from the '+c.from:'');return bits.filter(Boolean).join(' \\u00b7 ');}
 function render(){const f=$('filt').value,list=$('list');list.replaceChildren();
- const shown=rows.filter(r=>!f||(f==='text'?r.text:f==='low'?r.rating&&r.rating<=2:r.rating>=4));
- const rated=rows.filter(r=>r.rating),avg=rated.length?(rated.reduce((a,r)=>a+r.rating,0)/rated.length).toFixed(1):'-';
- $('sum').textContent=rows.length+' notes \\u00b7 average rating '+avg+(rated.length?' from '+rated.length:'')+(shown.length!==rows.length?' \\u00b7 showing '+shown.length:'');
+ const inView=rows.filter(r=>!!r.archived===(view==='arch')),arch=rows.length-rows.filter(r=>!r.archived).length;
+ const shown=inView.filter(r=>!f||(f==='text'?r.text:f==='low'?r.rating&&r.rating<=2:r.rating>=4));
+ const rated=inView.filter(r=>r.rating),avg=rated.length?(rated.reduce((a,r)=>a+r.rating,0)/rated.length).toFixed(1):'-';
+ $('tab-inbox').textContent='Inbox ('+(rows.length-arch)+')';$('tab-arch').textContent='Archived ('+arch+')';
+ $('tab-inbox').setAttribute('aria-pressed',String(view==='inbox'));$('tab-arch').setAttribute('aria-pressed',String(view==='arch'));
+ $('sum').textContent=inView.length+(inView.length===1?' note':' notes')+' \\u00b7 average rating '+avg+(rated.length?' from '+rated.length:'')+(shown.length!==inView.length?' \\u00b7 showing '+shown.length:'');
+ if(!shown.length)list.append(el('p','ctx',view==='arch'?'Nothing archived.':'Inbox is empty.'));
  for(const r of shown){let c={};try{c=JSON.parse(r.context)}catch(e){}const a=el('article'),top=el('div','top');
   top.append(el('span','face',FACES[r.rating]||'\\u{1F4AC}'),el('span','who',r.name||'Anonymous'),el('span','when',new Date(r.created).toLocaleString()));
   const d=el('details');d.append(el('summary',null,'all details'),el('pre',null,JSON.stringify(c,null,2)));
-  a.append(top,el('div','text',r.text),el('div','ctx',describe(c)),d);list.append(a);}}
+  const acts=el('div','acts'),btn=(label,action,cls)=>{const b=el('button',cls,label);b.type='button';b.onclick=()=>act(r,action,b);acts.append(b);};
+  if(view==='inbox')btn('Archive','archive');else{btn('Restore','restore');btn('Delete forever','delete','danger');}
+  a.append(top,el('div','text',r.text),el('div','ctx',describe(c)),d,acts);list.append(a);}}
+async function act(r,action,b){
+ if(action==='delete'&&!confirm('Delete this note forever? This cannot be undone.'))return;
+ b.disabled=true;$('err').textContent='';
+ const res=await fetch('/feedback/manage',{method:'POST',headers:{authorization:'Bearer '+$('k').value.trim(),'content-type':'application/json'},body:JSON.stringify({id:r.id,action})}).catch(()=>null);
+ if(!res||!res.ok){const data=res?await res.json().catch(()=>({})):{};$('err').textContent=data.error||'Could not reach the server.';b.disabled=false;return;}
+ if(action==='delete')rows=rows.filter(x=>x.id!==r.id);else r.archived=action==='archive'?1:0;render();}
+$('tab-inbox').onclick=()=>{view='inbox';render();};$('tab-arch').onclick=()=>{view='arch';render();};
 async function load(){const key=$('k').value.trim();if(!key)return;$('err').textContent='';
  const res=await fetch('/feedback/list',{headers:{authorization:'Bearer '+key}}).catch(()=>null);
  const data=res?await res.json().catch(()=>({})):{error:'Could not reach the server.'};
@@ -165,6 +197,7 @@ export default {
       if (url.pathname === '/feedback' && request.method === 'GET') return new Response(VIEWER, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
         'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer' } });
       if (url.pathname === '/feedback/list' && request.method === 'GET') return await listFeedback(request, env);
+      if (url.pathname === '/feedback/manage' && request.method === 'POST') return await manageFeedback(request, env);
     } catch (e) {
       return reply({ error: 'server' }, 500, origin);
     }

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS feedback (
   name    TEXT    NOT NULL DEFAULT '',  -- leaderboard nickname, if they have one
   rating  INTEGER,            -- 1-5 face, or NULL
   text    TEXT    NOT NULL DEFAULT '',
-  context TEXT    NOT NULL DEFAULT '{}' -- JSON: last run, device type, orientation, screen, browser
+  context TEXT    NOT NULL DEFAULT '{}', -- JSON: last run, device type, orientation, screen, browser
+  archived INTEGER NOT NULL DEFAULT 0    -- 1 = moved to Archived in the viewer
 );
 CREATE INDEX IF NOT EXISTS feedback_by_device ON feedback (device, created);
