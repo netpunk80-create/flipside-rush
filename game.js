@@ -45,9 +45,12 @@ const diff = () => 1 - Math.exp(-progress / 40);
 const STAGE_LEN = 40;
 const stageOf = s => Math.floor(s / STAGE_LEN) + 1;
 let dispHue = 190, banner = null, dust = [];
-// The Lily Pond is a preview world: it only exists on pond-preview.html, where every stage is the pond.
-const POND = MODE === 'pond';
-const WORLDS = POND ? ['pond'] : ['neon','cave','sea','factory','sky','jungle','candy','space','volcano','nightmare'];   // Nightmare stays last: the finale
+// The Lily Pond is a preview world: it only exists on pond-preview.html (where every stage is the pond) and as
+// the Pond button on world-preview.html (which switches to that pond-only course with setPond).
+const MAIN_WORLDS = ['neon','cave','sea','factory','sky','jungle','candy','space','volcano','nightmare'];   // Nightmare stays last: the finale
+let POND = MODE === 'pond';
+let WORLDS = POND ? ['pond'] : MAIN_WORLDS;
+function setPond(on) { POND = on; WORLDS = on ? ['pond'] : MAIN_WORLDS; }
 const worldOf = st => WORLDS[(st - 1) % WORLDS.length];
 const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
 const WORLD_TITLE = { neon:'NEON GRID',cave:'CRYSTAL CAVE',sea:'DEEP SEA',factory:'CLOCKWORK FACTORY',sky:'SKY RUINS',jungle:'JUNGLE RUINS',space:'SPACE STATION',candy:'CANDY FACTORY',volcano:'VOLCANO CORE',nightmare:'NIGHTMARE',pond:'LILY POND' };
@@ -3729,7 +3732,8 @@ function frame(nowMs) {
   requestAnimationFrame(frame);
 }
 // ----- Preview pages: start a practice run in any world -----
-function previewWorld(st) {
+function previewWorld(st, pond = false) {
+  if (MODE !== 'game') setPond(pond || MODE === 'pond');
   reset(); practice = true; score = progress = (st - 1) * STAGE_LEN; shownStage = st;
   dispHue = hueFor(st); state = 'play'; stageT0 = t; if (MODE === 'music') bpm = 120;
   syncUI(); applyAudioSettings();
