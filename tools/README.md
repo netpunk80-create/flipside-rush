@@ -25,7 +25,7 @@ Run the scripts from the repository root.
 - `--secs 150` how long each run may last
 - `--start 240` begin at this much progress (obstacles + orbs) and its stage, useful for high speeds; 240 is stage 3-2
 - `--chase 1` chance the bot goes for each far-side orb (rolled once per orb); `--chase 0` ignores orbs, to check the squeeze still crushes
-- `--page pond-preview.html` plays another page, here the Lily Pond preview
+- `--page world-preview.html#pond` plays another page, here the Lily Pond preview
 
 Suggested checks after gameplay changes:
 

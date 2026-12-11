@@ -45,11 +45,11 @@ const diff = () => 1 - Math.exp(-progress / 40);
 const STAGE_LEN = 40;
 const stageOf = s => Math.floor(s / STAGE_LEN) + 1;
 let dispHue = 190, banner = null, dust = [];
-// The Lily Pond is a preview world: it only exists on pond-preview.html (where every stage is the pond) and as
-// the Pond button on world-preview.html (which switches to that pond-only course with setPond).
+// The Lily Pond is a preview world: it only exists as the Pond button on world-preview.html, which switches
+// the page to a pond-only course with setPond (every stage is the pond).
 const MAIN_WORLDS = ['neon','cave','sea','factory','sky','jungle','candy','space','volcano','nightmare'];   // Nightmare stays last: the finale
-let POND = MODE === 'pond';
-let WORLDS = POND ? ['pond'] : MAIN_WORLDS;
+let POND = false;
+let WORLDS = MAIN_WORLDS;
 function setPond(on) { POND = on; WORLDS = on ? ['pond'] : MAIN_WORLDS; }
 const worldOf = st => WORLDS[(st - 1) % WORLDS.length];
 const worldNow = () => (state === 'menu' ? 'neon' : worldOf(shownStage));
@@ -3733,12 +3733,12 @@ function frame(nowMs) {
 }
 // ----- Preview pages: start a practice run in any world -----
 function previewWorld(st, pond = false) {
-  if (MODE !== 'game') setPond(pond || MODE === 'pond');
+  if (MODE !== 'game') setPond(pond);
   reset(); practice = true; score = progress = (st - 1) * STAGE_LEN; shownStage = st;
   dispHue = hueFor(st); state = 'play'; stageT0 = t; if (MODE === 'music') bpm = 120;
   syncUI(); applyAudioSettings();
 }
-window.Flipside = { startPond: () => { audio(); start(true); cv.focus({ preventScroll: true }); }, previewWorld, toggleMute, audio, isMuted: () => muted, setMuted: v => { muted = v; applyAudioSettings(); syncUI(); } };
+window.Flipside = { previewWorld, toggleMute, audio, isMuted: () => muted, setMuted: v => { muted = v; applyAudioSettings(); syncUI(); } };
 
 setupBoardUI();
 reset();

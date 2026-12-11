@@ -35,7 +35,7 @@ function prepare(page = 'index.html', { score = 0, seeds = false } = {}) {
       'orbsGot: runStats ? runStats.orbs : 0, seeds: obs.map(o => [Math.round(o.seed * 1000), o.st, o.type, o.floor ? 1 : 0, o.passed ? 1 : 0]), obs: obs.map(o => ({ ...rect(o), type: o.type,');
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flipside-'));
-  for (const f of ['index.html', 'world-preview.html', 'music-preview.html', 'pond-preview.html', 'game.css']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
+  for (const f of ['index.html', 'world-preview.html', 'music-preview.html', 'game.css']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
   fs.writeFileSync(path.join(dir, 'game.js'), s);
   return 'file://' + path.join(dir, page);
 }

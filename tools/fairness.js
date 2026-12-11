@@ -6,7 +6,7 @@
 //
 // --start  begin at this score (and its stage), e.g. 240 for stage 3-2
 // --chase  chance the bot goes for orbs on the far surface: 1 = always, 0 = never
-// --page   which page to play, e.g. pond-preview.html for the Lily Pond preview
+// --page   which page to play, e.g. world-preview.html#pond for the Lily Pond preview
 // Exits with code 1 if any run ended in a collision.
 const { args, prepare, startRun, installBot, chromium } = require('./lib');
 const o = args({ runs: 4, secs: 150, start: 0, chase: 1, page: 'index.html' });
