@@ -11,29 +11,30 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=brand2">
 <link rel="stylesheet" href="game.css">
 <style>
-  /* Preview pages only: the world picker bar. */
-  #world-picker{position:fixed;z-index:2;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);
-    display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;width:max-content;max-width:94vw;
-    box-sizing:border-box;padding:9px 12px;background:#111420ed;border:1px solid #ffffff30;border-radius:14px;
-    font:12px system-ui,sans-serif;color:#c4cadb;box-shadow:0 8px 30px #0008}
-  #world-picker button,#world-picker a{border:1px solid #ffffff25;border-radius:8px;padding:8px 10px;background:#252938;
-    color:#eef2ff;font:600 12px system-ui,sans-serif;text-decoration:none;cursor:pointer;touch-action:manipulation}
+  /* Preview page only: a Worlds button in the top bar opens the world picker as a small pop-up. */
+  #world-picker{position:fixed;z-index:6;inset:0;display:flex;align-items:center;justify-content:center;background:#0008;padding:10px}
+  #world-picker[hidden]{display:none}
+  #world-picker .box{max-width:min(560px,96vw);max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:12px 14px;
+    background:#111420f2;border:1px solid #ffffff30;border-radius:14px;font:12px system-ui,sans-serif;color:#c4cadb;box-shadow:0 8px 30px #0008}
+  #world-picker p{margin:0 0 10px;text-align:center;font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase}
+  #world-picker .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+  #world-picker .foot{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+  #world-picker button,#world-picker a{border:1px solid #ffffff25;border-radius:8px;padding:9px 10px;background:#252938;
+    color:#eef2ff;font:600 12.5px system-ui,sans-serif;text-decoration:none;cursor:pointer;touch-action:manipulation;text-align:center}
   #world-picker button[aria-pressed="true"]{border-color:#85dfec;background:#29434c;color:#baf6ff}
-  #world-picker span{width:100%;text-align:center;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
   #world-picker button:focus-visible,#world-picker a:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  @media (orientation:portrait){#world-picker{padding:4px 6px;gap:4px;border-radius:11px}#world-picker span{display:none}#world-picker button,#world-picker a{padding:4px 6px;font-size:10.5px;white-space:nowrap}#preview-sound{display:none}}
-  /* Short landscape screens: compact preview bar. */
+  /* Short landscape phones: tighter so the whole list fits without scrolling. */
   @media (orientation:landscape) and (max-height:520px){
-    #world-picker{bottom:max(4px,env(safe-area-inset-bottom));padding:4px 6px;gap:4px;border-radius:11px}
-    #world-picker span,#world-picker p{display:none}
-    #world-picker button,#world-picker a{padding:4px 7px;font-size:11px}
+    #world-picker .box{padding:8px 10px}#world-picker p{margin-bottom:6px}
+    #world-picker .grid{grid-template-columns:repeat(4,1fr);gap:5px}
+    #world-picker button,#world-picker a{padding:6px 8px;font-size:12px}#world-picker .foot{margin-top:6px}
   }
 </style>
 </head>
 <body data-mode="world">
 <canvas id="c" tabindex="0" aria-label="Flipside Rush. Tap or press Space to flip gravity. P pauses the game."></canvas>
 <header class="toolbar">
-  <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button></div>
+  <div class="brand-group"><img class="brand" src="img/wordmark.svg" alt="Flipside Rush" width="110" height="24"><button id="goals-open" aria-label="Goals and trails">Goals</button><button id="preview-worlds" aria-haspopup="dialog" aria-expanded="false" aria-controls="world-picker">🌍 Worlds</button></div>
   <div class="tools"><button id="pause-button" aria-label="Pause game" hidden>Pause</button><button id="sound-button" aria-label="Mute sound" aria-pressed="false">Sound on</button><button id="settings-open" aria-label="Open settings">Settings</button></div>
 </header>
 <section id="pause-panel" class="veil" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="panel">
@@ -64,33 +65,39 @@
   <footer><button id="share-copy">Copy</button><button id="share-close" class="primary">Done</button></footer>
 </div></section>
 <div id="notice" role="status" hidden></div>
-<nav id="world-picker" aria-label="Start a run in any world">
-  <span>World preview · tap a world to start or restart · link one with #sea, #space… · Pond is not in the game yet</span>
-  <button data-world="1" aria-pressed="false">1 · Neon</button>
-  <button data-world="2" aria-pressed="true">2 · Cave</button>
-  <button data-world="3" aria-pressed="false">3 · Sea</button>
-  <button data-world="4" aria-pressed="false">4 · Factory</button>
-  <button data-world="5" aria-pressed="false">5 · Sky</button>
-  <button data-world="6" aria-pressed="false">6 · Jungle</button>
-  <button data-world="7" aria-pressed="false">7 · Candy</button>
-  <button data-world="8" aria-pressed="false">8 · Space</button>
-  <button data-world="9" aria-pressed="false">9 · Volcano</button>
-  <button data-world="10" aria-pressed="false">10 · Nightmare</button>
-  <button data-world="11" aria-pressed="false" title="Not in the game yet">11 · Pond 🐸</button>
-  <button id="preview-sound" aria-pressed="false">Sound off</button>
-  <a href="index.html">Play game ↗</a>
-</nav>
+<div id="world-picker" role="dialog" aria-modal="true" aria-label="Choose a world" hidden><div class="box">
+  <p>World preview · tap a world to start or restart · Pond is not in the game yet</p>
+  <div class="grid">
+    <button data-world="1" aria-pressed="false">1 · Neon</button>
+    <button data-world="2" aria-pressed="true">2 · Cave</button>
+    <button data-world="3" aria-pressed="false">3 · Sea</button>
+    <button data-world="4" aria-pressed="false">4 · Factory</button>
+    <button data-world="5" aria-pressed="false">5 · Sky</button>
+    <button data-world="6" aria-pressed="false">6 · Jungle</button>
+    <button data-world="7" aria-pressed="false">7 · Candy</button>
+    <button data-world="8" aria-pressed="false">8 · Space</button>
+    <button data-world="9" aria-pressed="false">9 · Volcano</button>
+    <button data-world="10" aria-pressed="false">10 · Nightmare</button>
+    <button data-world="11" aria-pressed="false" title="Not in the game yet">11 · Pond 🐸</button>
+  </div>
+  <div class="foot"><button id="preview-sound" aria-pressed="false">Sound off</button><a href="index.html">Play game ↗</a><button id="picker-close">Close</button></div>
+</div></div>
 <script src="game.js"></script>
 <script>
-// Preview controls: jump to any world (or open one from the link, e.g. world-preview.html#sea), and a Sound toggle that starts off.
+// Preview controls: a Worlds button opens the picker; jump to any world (or open one from the link, e.g.
+// world-preview.html#sea), and a Sound toggle that starts off.
 (() => {
   const F = window.Flipside, picker = document.getElementById('world-picker'), soundBtn = document.getElementById('preview-sound');
+  const openBtn = document.getElementById('preview-worlds'), cv = document.getElementById('c');
+  const narrow = matchMedia('(max-width: 700px)'), openLabel = () => { openBtn.textContent = narrow.matches ? '\u{1F30D}' : '\u{1F30D} Worlds'; };
+  const show = on => { picker.hidden = !on; openBtn.setAttribute('aria-expanded', String(on));
+    if (on) (picker.querySelector('[aria-pressed="true"]') || picker.querySelector('button')).focus(); else cv.focus({ preventScroll: true }); };
   const NAMES = ['neon', 'cave', 'sea', 'factory', 'sky', 'jungle', 'candy', 'space', 'volcano', 'nightmare', 'pond'];
   const fromHash = () => NAMES.indexOf(location.hash.slice(1).toLowerCase()) + 1;   // 0 when the link names no world
   const go = st => { if (st === 11) F.previewWorld(1, true); else F.previewWorld(st); if (location.hash.slice(1) !== NAMES[st - 1]) history.replaceState(null, '', '#' + NAMES[st - 1]); for (const b of picker.querySelectorAll('[data-world]')) b.setAttribute('aria-pressed', String(+b.dataset.world === st)); };
   const label = () => { soundBtn.textContent = F.isMuted() ? 'Sound off' : 'Sound on'; soundBtn.setAttribute('aria-pressed', String(!F.isMuted())); };
   for (const b of picker.querySelectorAll('[data-world]')) {
-    b.addEventListener('click', () => { F.audio(); go(+b.dataset.world); });
+    b.addEventListener('click', () => { F.audio(); go(+b.dataset.world); show(false); });
     b.addEventListener('keydown', e => { if (e.code !== 'KeyM') e.stopPropagation(); });
   }
   soundBtn.addEventListener('click', () => { F.toggleMute(); label(); });
@@ -98,7 +105,14 @@
   document.getElementById('sound-button').addEventListener('click', label);
   addEventListener('keydown', e => { if (e.code === 'KeyM') label(); });
   document.getElementById('c').addEventListener('pointerdown', label);
-  for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) picker.addEventListener(ev, e => e.stopPropagation());
+  openBtn.addEventListener('click', () => show(picker.hidden));
+  document.getElementById('picker-close').addEventListener('click', () => show(false));
+  picker.addEventListener('click', e => { if (e.target === picker) show(false); });   // tap outside the box to close
+  picker.addEventListener('keydown', e => { if (e.code === 'Escape') { e.stopPropagation(); show(false); } }, true);   // capture, so Esc works on any button
+  picker.addEventListener('keydown', e => { if (e.code !== 'KeyM') e.stopPropagation(); });
+  openBtn.addEventListener('keydown', e => { if (e.code !== 'KeyM') e.stopPropagation(); });
+  narrow.addEventListener?.('change', openLabel); openLabel();
+  for (const el of [picker, openBtn]) for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown']) el.addEventListener(ev, e => e.stopPropagation());
   addEventListener('hashchange', () => { const st = fromHash(); if (st) go(st); });
   F.setMuted(true); go(fromHash() || 2); label();
 })();
