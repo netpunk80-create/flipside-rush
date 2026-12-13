@@ -119,6 +119,6 @@ fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'game.qa.js'), source.replace(marker, '(' + checks.toString() + ')();\n' + marker));
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
   .replace('<head>', '<head><base href="' + pathToFileURL(root + path.sep).href + '">')
-  .replace('<script src="game.js"></script>', '<script>window.requestAnimationFrame=()=>0;</script><script src="' + pathToFileURL(path.join(out, 'game.qa.js')).href + '"></script>');
+  .replace(/<script src="game\.js(?:\?[^\"]*)?"><\/script>/, '<script>window.requestAnimationFrame=()=>0;</script><script src="' + pathToFileURL(path.join(out, 'game.qa.js')).href + '"></script>');
 fs.writeFileSync(path.join(out, 'index.html'), html);
 console.log(pathToFileURL(path.join(out, 'index.html')).href);
