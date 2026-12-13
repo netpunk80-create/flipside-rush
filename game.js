@@ -83,6 +83,7 @@ try { best = +localStorage.getItem('flipside_best') || 0; muted = localStorage.g
 let player, obs, orbs, parts, popups, rings, trail;
 let side, genEnd, beatPos, bpm, step, hh, push, cTop, cBot, lastPlannedMid = false;
 let shake, deadT, flash, buffer, bgOff = 0, t = 0, scorePop = 0, orbFlash = 0;
+let orbFeedback = null;
 
 // ---------- Preferences, progress, and run helpers ----------
 const readStore = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (_) { return fallback; } };
@@ -565,7 +566,8 @@ function closeDialog() {
   for (const id of ['board-panel', 'name-panel', 'worlds-panel', 'rotate-panel', 'feedback-panel']) { const el = document.getElementById(id); if (el) el.hidden = true; }
   openDialog = ''; syncUI();
   if (paused) document.getElementById('resume-button').focus();
-  else if (previousFocus?.isConnected) previousFocus.focus();
+  else cv.focus({preventScroll:true});   // Space starts/retries instead of reopening the toolbar menu.
+  previousFocus = null;
 }
 // Worlds panel: every world you have reached can be practiced from its start.
 function badgeCanvas(world, reached) {
@@ -773,6 +775,7 @@ function reset() {
   genEnd = 3; beatPos = 0; bpm = 115; step = 0;
   hh = HH0; push = 0; cTop = CY - hh; cBot = CY + hh;
   shake = 0; deadT = 0; flash = 0; buffer = 0; scorePop = 0; orbFlash = 0; banner = null; dust = [];
+  orbFeedback = null;
   shownStage = 1; tr = null; stageOrbs = 0; stageT0 = t; warpScroll = 0; dropUntil = -1;
 }
 
@@ -1677,6 +1680,7 @@ function toggleMute() {
 }
 function press(x, y) {
   if(openDialog)return;
+  cv.focus({preventScroll:true});   // Pointer play also releases any previously focused toolbar button.
   audio(); goLandscape();
   if(paused){setPaused(false);return;}
   if (state === 'menu') gateStart(() => start());
@@ -1870,10 +1874,11 @@ function update(dt) {
       const ox = sx(o.b), oy = orbY(o);
       if (!o.got && Math.hypot(ox - pcx, oy - pcy) < (world === 'pond' ? 36 : 27)) {
         if (world === 'pond') pondTongue = { x: ox, y: oy, t0: t };
+        orbFeedback = { x: ox, y: oy < CY ? oy + 36 : oy - 56, life: 1.1, full: hh + push >= HH0 - 0.5 };
         o.got = true; stageOrbs++; recordOrb(); push += ORB_PUSH + 10 * diff(); orbFlash = 1; sfx.orb(); if (inNightmare) light = Math.min(1, light + LIGHT_ORB);
         burst(ox, oy, 24, 50, 320, 0.6, 4);
         rings.push({ x: ox, y: oy, r: 8, life: 0.5, max: 0.5, hue: 50 });
-        addPoint(ox, oy - 24, '+1 ↕');
+        addPoint(ox, oy - 24, '+1');
       }
     }
     updateTutorial();
@@ -1911,6 +1916,7 @@ function update(dt) {
   flash = Math.max(0, flash - dt * 2.5);
   scorePop = Math.max(0, scorePop - dt * 5);
   orbFlash = Math.max(0, orbFlash - dt * 3);
+  if (orbFeedback && (orbFeedback.life -= dt) <= 0) orbFeedback = null;
 }
 
 function land(y, surf) {
@@ -3300,6 +3306,35 @@ function worldXform() {
   else ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
   ctx.translate(0, offY);
 }
+// Tie the pickup to the actual moving edges in every world. These marks add no shake or
+// full-screen flash; reduced motion keeps both the chevrons and label stationary.
+function drawOrbFeedback() {
+  if (!orbFeedback || state !== 'play' || tr) return;
+  const f = orbFeedback, fade = Math.min(1, f.life / 0.25);
+  const x = Math.max(PX + PS + 26, Math.min(W - 30, f.x));
+  ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = fade;
+  if (!f.full) {
+    const inset = settings.reducedMotion ? 12 : 7 + 10 * f.life / 1.1;
+    ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (const [edge, dir] of [[cTop, -1], [cBot, 1]]) {
+      ctx.moveTo(x - 24, edge); ctx.lineTo(x + 24, edge);
+      const tip = edge - dir * inset;
+      ctx.moveTo(x - 6, tip - dir * 6); ctx.lineTo(x, tip); ctx.lineTo(x + 6, tip - dir * 6);
+    }
+    ctx.stroke();
+  }
+  // Match the existing upright popup transform when the gameplay track is rotated.
+  const y = f.y - (settings.reducedMotion ? 0 : (1.1 - f.life) * 10);
+  ctx.translate(f.x, y); if (vertical) ctx.transform(0, 1, 1, 0, 0, 0);
+  const text = f.full ? 'CORRIDOR FULL' : 'MORE ROOM';
+  ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const width = ctx.measureText(text).width + 18;
+  ctx.fillStyle = 'rgba(5,12,24,0.9)'; ctx.fillRect(-width / 2, -12, width, 24);
+  ctx.fillStyle = '#ffe08a'; ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
 function render() {
   liteFX = touchDevice.matches && worldNow() === 'sea';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3522,6 +3557,7 @@ function render() {
   }
   ctx.globalCompositeOperation = 'source-over';
   if (world === 'nightmare') drawDarkness();
+  drawOrbFeedback();
 
   // popups
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3750,3 +3786,4 @@ requestAnimationFrame(frame);
 window.__fs = () => ({ currents: currents.map(c => ({ x: sx(c.b), w: c.wb * PPB, dir: c.dir })), progress, near: runStats ? runStats.near || 0 : 0, nearKinds: runStats ? runStats.nearKinds || {} : {}, tip: tip ? tip.id : '', tr: tr ? tr.t : -1, world: worldNow(), state, score, crushed, stage: stageOf(progress), paused, tutorial:tutorial?.phase??-1, dispHue, player, zero: zeroZones.map(z => ({ x: sx(z.b), w: (z.e - z.b) * PPB })), obs: obs.map(o => ({ ...rect(o), type: o.type, pad: o.pad ? (o.old ? 2 : 1) : 0, padId: o.pad ? o.seed : 0, geyser: o.geyser ? { floor:o.floor, b:o.b, wb:o.wb, erupt:o.erupt, end:o.end, warnAt:o.warnAt } : null, gate: o.gate ? { gc: o.gc, floor: o.floor } : null, motion:o.motion, sw: !!(o.sw && !o.done), blink: !!(o.blink && !o.locked), dart: o.dart ? { aim: o.aim ?? 0, fired: o.fireBeat !== undefined, age: o.aim === undefined ? 0 : (beatPos - o.lockBeat) / (bpm / 60) } : null, rock: o.rock && !o.landed ? (o.final ? 1 : -1) : 0, press: o.press ? { floor: o.floor, at: o.pressAt } : null, sun: o.motion === 'sun' ? { pivot: o.pivot, top: o.anchorTop } : null, gob: o.motion === 'bounce' ? { meet: o.meet, side: o.side } : null, pzx: o.press ? sx(o.b) : 0, pzw: o.press ? o.wb * PPB : 0 })),
   orbs: orbs.filter(o => !o.got).map(o => ({ b: o.b, x: sx(o.b), y: orbY(o), pos: o.pos })), bpm, beat: beatPos, hh, cTop, cBot, TFLIP, PX, PS, speed: bpm / 60 * PPB });
 })();
+
