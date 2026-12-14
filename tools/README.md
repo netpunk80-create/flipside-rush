@@ -13,7 +13,7 @@ Run the scripts from the repository root.
 
 ## Scripts
 
-`node tools/focus-orb-check.js` builds a disposable browser regression page without additional packages. Open the printed file URL to check menu focus, Space to start/retry/flip, pause/resume focus, keyboard navigation, and orb recovery feedback in every world, including reduced motion and the upright render pass. The page displays pass/fail results and a frozen pickup for visual inspection. It uses a test copy of the game; production files and the live game are not changed. The existing Playwright tools below still cover real-time gameplay and device layouts.
+`node tools/focus-orb-check.js` builds a disposable browser regression page without additional packages. Open the printed file URL to check menu focus, Space to start/retry/flip, pause/resume focus, keyboard navigation, and orb recovery feedback in every world, including reduced motion and the upright render pass. The tube checks cover pickup expansion, the crush limit, both orientations, and reduced motion in Nightmare. The page displays pass/fail results and a frozen pickup for visual inspection. It uses a test copy of the game; production files and the live game are not changed. The existing Playwright tools below still cover real-time gameplay and device layouts.
 
 | Script | What it checks |
 |---|---|

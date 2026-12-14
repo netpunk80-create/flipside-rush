@@ -102,6 +102,51 @@ function checks() {
     collect(); const oldVertical = vertical; vertical = true;
     try { render(); } finally { vertical = oldVertical; }
   });
+  test('Tube walls reopen with the playable gap', () => {
+    collect(5);
+    const ellipse = ctx.ellipse, radii = [];
+    ctx.ellipse = function(x, y, rx, ry, ...args) {
+      radii.push(ry);
+      return ellipse.call(this, x, y, rx, ry, ...args);
+    };
+    try {
+      const before = hh;
+      drawTube('sky', 0, hueNow());
+      assert(radii.length && radii.every(r => Math.abs(r - before) < 1e-6), 'incorrect initial radius');
+      radii.length = 0; update(.1); drawTube('sky', 0, hueNow());
+      assert(hh > before && radii.length && radii.every(r => Math.abs(r - hh) < 1e-6), 'tube did not reopen with the rails');
+    } finally { ctx.ellipse = ellipse; }
+  });
+  test('Every tube renders upright and sideways down to the crush limit', () => {
+    const oldVertical = vertical;
+    try {
+      for (let st = 1; st <= WORLDS.length; st++) {
+        collect(st); assert(TUBES[worldNow()], 'missing tube for ' + worldNow());
+        for (const size of [HH0, 77, PS / 2 + 2]) {
+          hh = size; cTop = CY - hh; cBot = CY + hh; player.y = cBot - PS;
+          for (const upright of [true, false]) { vertical = upright; render(); }
+        }
+      }
+      assert(!TUBES.pond, 'pond should remain open');
+    } finally { vertical = oldVertical; }
+  });
+  test('Reduced motion freezes tube scenery and Nightmare roots', () => {
+    const oldTime = t, oldBeat = beatPos, original = drawTube;
+    const snapshots = [];
+    try {
+      settings.reducedMotion = true; collect(10);
+      drawTube = (...args) => {
+        const curve = ctx.bezierCurveTo, points = [];
+        ctx.bezierCurveTo = (...p) => points.push(p);
+        try { original(...args); } finally { ctx.bezierCurveTo = curve; }
+        snapshots.push(JSON.stringify([args[1], points]));
+      };
+      render(); t += .4; beatPos += .75; render();
+      assert(snapshots.length === 2 && snapshots[0] === snapshots[1], 'tube animation still running');
+    } finally {
+      drawTube = original; t = oldTime; beatPos = oldBeat; settings.reducedMotion = false;
+    }
+  });
   // Leave a frozen representative pickup for visual review.
   settings.reducedMotion = false; setPond(false); collect(); update(0.12); render();
   const report = document.createElement('section'); report.id = 'qa-report';
