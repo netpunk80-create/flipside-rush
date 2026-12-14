@@ -3335,6 +3335,179 @@ function drawOrbFeedback() {
   ctx.restore();
 }
 
+// The far side of each tube is visible through the playfield. Its near side
+// catches light only at the edges, leaving the player's path clear.
+const TUBES = {
+  neon:      { ink:'#021329', rim:'#65eeff', band:13 },
+  cave:      { ink:'#210e39', rim:'#d6acff', band:27 },
+  sea:       { ink:'#011f34', rim:'#99faff', band:17, glass:true },
+  factory:   { ink:'#141e20', rim:'#edb36e', band:32 },
+  sky:       { ink:'#0c243e', rim:'#ffe3a6', band:17, glass:true },
+  jungle:    { ink:'#102419', rim:'#adcf79', band:30 },
+  candy:     { ink:'#552644', rim:'#ffe9f0', band:23, glass:true },
+  space:     { ink:'#0d1329', rim:'#b0c1ff', band:22, glass:true },
+  volcano:   { ink:'#1d0d14', rim:'#ff8b4f', band:34 },
+  nightmare: { ink:'#190e23', rim:'#bd7fa4', band:26 }
+};
+
+// Coordinates point out of the playfield on either rail.
+function tubeJoint(world, rim, ink) {
+  if (world === 'sky') {
+    artPoly([[-45,5],[-28,13],[-16,13],[0,29],[16,13],[28,13],[45,5]],'#52646c',rim,1.6);
+    artPoly([[-12,5],[0,20],[12,5]],'#ead6a6');
+    artPoly([[-6,5],[0,13],[6,5]],'#45abbc');
+  } else if (world === 'sea') {
+    factoryPanel(-32,5,64,17,'#123343',7,'#78acb7');
+    factoryPanel(-19,8,38,10,'#051d34',5);
+    ctx.fillStyle = rim;
+    ctx.fillRect(-12,11,24,3);
+    for (const x of [-25,25]) ctx.fillRect(x-1.5,12,3,3);
+  } else if (world === 'neon') {
+    artPoly([[-52,5],[-38,15],[38,15],[52,5]],ink,rim,1);
+    ctx.fillStyle = rim;
+    for (let j=-2; j<=2; j++) ctx.fillRect(j*11-3,8,6,4);
+  } else if (world === 'cave') {
+    ctx.scale(1,-1);
+    for (let j=-1; j<=1; j++) artCrystal(j*15,-5,21,31-Math.abs(j)*11,j ? 276 : 185,.82,j*.36);
+  } else if (world === 'jungle') {
+    artPoly([[-46,5],[-28,13],[-10,25],[22,17],[46,5]],'#142d25','#4e8061',1);
+    for (let j=-2; j<=2; j++) extraLeaf(j*9,5,8,26-Math.abs(j)*3,Math.PI+j*.48,j%2?'#517d45':'#74964e');
+    artPoly([[-6,5],[0,14],[6,5]],rim);
+  } else if (world === 'candy') {
+    ctx.fillStyle = '#f1dade';
+    ctx.beginPath(); ctx.ellipse(0,5,34,16,0,0,Math.PI); ctx.fill();
+    for (let j=-1; j<=1; j++) {
+      ctx.fillStyle = ['#68aa95','#d27c9c','#a489cc'][j+1];
+      ctx.fillRect(j*13-3,9,6,4);
+    }
+  } else if (world === 'nightmare') {
+    for (const d of [1,-1]) {
+      ctx.scale(d,1);
+      ctx.beginPath(); ctx.moveTo(-9,5); ctx.bezierCurveTo(0,30,27,36,58,17);
+      ctx.quadraticCurveTo(22,25,15,5); ctx.fillStyle=ink; ctx.fill();
+      ctx.strokeStyle='#69405e'; ctx.lineWidth=2; ctx.stroke();
+    }
+  } else {
+    // A brass flange, a recessed station light or a slotted heat shield.
+    const metal = world==='factory' ? '#725435' : world==='space' ? '#384867' : '#56302b';
+    artPoly([[-43,5],[-32,22],[-18,30],[18,30],[32,22],[43,5]],ink,rim,1.2);
+    artPoly([[-35,6],[-27,18],[-15,25],[15,25],[27,18],[35,6]],metal);
+    ctx.fillStyle = rim;
+    for (const x of [-24,24]) ctx.fillRect(x-2,10,4,4);
+    if (world==='factory') {
+      factoryPanel(-14,7,28,13,'#302d27',3,'#cd9b58');
+      ctx.fillStyle = rim; ctx.fillRect(-8,12,16,3);
+    } else if (world==='space') {
+      ctx.fillStyle = '#96faff'; ctx.fillRect(-14,10,28,4);
+    } else {
+      for (let j=-2; j<=2; j++) ctx.fillRect(j*6-1.5,8,3,11);
+    }
+  }
+}
+
+function drawTube(world, scroll, hue) {
+  const material = TUBES[world];
+  if (!material) return;  // Lily Pond has open water and perches.
+  const { ink, band, glass } = material;
+  const rim = world==='neon' ? 'hsl('+hue+',92%,70%)' : material.rim;
+  const h = cBot-cTop, radius = h/2, mid = cTop+radius;
+  if (h <= 12) return;
+  const pitch = 2*PPB, offset = (scroll+112)%pitch;
+  const depth = .43*radius, tight = Math.max(0, Math.min(1,(h-68)/155));
+  const organic = world==='jungle' || world==='nightmare';
+  const faceted = world==='cave' || world==='space';
+  const light = (edge,center,origin=-radius) => {
+    const g = ctx.createLinearGradient(0,origin,0,origin+h);
+    g.addColorStop(0,edge); g.addColorStop(.32,center);
+    g.addColorStop(.68,center); g.addColorStop(1,edge);
+    return g;
+  };
+  ctx.save(); ctx.shadowBlur=0;
+  ctx.save(); ctx.beginPath(); ctx.rect(0,cTop+3,W,h-6); ctx.clip();
+  ctx.globalAlpha = .45 + .55*tight;
+  ctx.fillStyle = light(ink+'dc',ink+'00',cTop); ctx.fillRect(0,cTop,W,h);
+  const back = light(ink+'ed',ink+(glass?'32':'58'));
+  const edge = light('#e0fcff9a','#d8f2ff18');
+  const front = light('#deffff72','#deffff00');
+  const alive = world==='nightmare' && !settings.reducedMotion;
+  for (let x=-offset; x<W+pitch; x+=pitch) {
+    ctx.save(); ctx.translate(x,mid);
+    ctx.globalAlpha = tight;
+    // The back follows an ellipse, a faceted ring, or a knotted root.
+    const rib = (dx, width, color) => {
+      ctx.beginPath();
+      if (faceted) {
+        const steps = world==='cave' ? 8 : 12;
+        ctx.moveTo(dx,-radius);
+        for (let i=1; i<=steps; i++) {
+          const a = Math.PI*i/steps;
+          ctx.lineTo(dx+depth*Math.sin(a),-radius*Math.cos(a));
+        }
+      } else if (organic) {
+        const bend = alive ? 5*Math.sin(t*3) : 0;
+        ctx.moveTo(dx,-radius);
+        ctx.bezierCurveTo(dx+depth*.88,-radius*.93,dx+depth*.72,-radius*.56,dx+depth+bend,0);
+        ctx.bezierCurveTo(dx+depth*1.18,radius*.46,dx+depth*.62,radius*.94,dx,radius);
+      } else {
+        ctx.ellipse(dx,0,depth,radius,0,-Math.PI/2,Math.PI/2);
+      }
+      ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+    };
+    rib(0,band,back);
+    rib(-band/2,1.5,edge); rib(band/2,2,edge);
+    if (!liteFX) {
+      ctx.globalAlpha = tight*(world==='neon' ? .42 : .22);
+      if (world==='factory' || world==='space') ctx.setLineDash([14,9]);
+      if (world==='candy') ctx.setLineDash([12,14]);
+      if (world==='volcano') ctx.setLineDash([28,6,4,6]);
+      rib(0,world==='candy' ? 14 : organic ? 6 : 3,rim);
+      ctx.setLineDash([]);
+      if (organic) {
+        ctx.globalAlpha=tight*.56;
+        for (const side of [-1,1]) {
+          if (world==='jungle') extraLeaf(depth*.8,side*radius*.61,10,36,side*1.13,'#72a760');
+          else artPoly([[depth*.82,side*radius*.68],[depth*.56,side*radius*.56],[depth*.93,side*radius*.55]],'#67374f');
+        }
+      }
+      ctx.globalAlpha = tight*(glass ? 1 : .55);
+      ctx.beginPath(); ctx.ellipse(0,0,depth,radius,0,Math.PI/2,Math.PI*1.5);
+      ctx.strokeStyle=front; ctx.lineWidth=glass ? 3 : 2; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // A long reflection reads as glass. Break at each joint so it moves with the ribs.
+  if (glass && tight>0) {
+    for (const sign of [-1,1]) {
+      ctx.save(); ctx.translate(0,sign===1 ? cTop : cBot); ctx.scale(1,sign);
+      ctx.globalAlpha = tight*(sign===1 ? .21 : .10);
+      ctx.fillStyle = '#c6f6ff'; ctx.fillRect(0,h*.07,W,h*.018);
+      for (let x=-offset; x<W+pitch; x+=pitch) {
+        artPoly([[x+59,h*.07],[x+pitch-75,h*.07],[x+pitch-84,h*.092],[x+48,h*.092]],'#eeffff');
+        artPoly([[x+pitch-68,h*.07],[x+pitch-52,h*.07],[x+pitch-61,h*.092],[x+pitch-77,h*.092]],'#eeffff');
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+  // Keep the bright landing line visible. Only a widening pickup lights the joints.
+  const recovery = orbFeedback && !orbFeedback.full && !settings.reducedMotion ? orbFlash : 0;
+  for (const sign of [-1,1]) {
+    ctx.save(); ctx.translate(0,sign===-1 ? cTop : cBot); ctx.scale(1,sign);
+    ctx.fillStyle=ink+'be'; ctx.fillRect(0,5,W,8);
+    ctx.globalAlpha=.45; ctx.fillStyle=rim; ctx.fillRect(0,13,W,1); ctx.globalAlpha=1;
+    for (let x=-offset; x<W+pitch; x+=pitch) {
+      ctx.save(); ctx.translate(x,0);
+      tubeJoint(world,rim,ink);
+      ctx.restore();
+      if (recovery>0) {
+        ctx.globalAlpha=recovery; ctx.fillStyle='#ffe399'; ctx.fillRect(x-39,5,78,3); ctx.globalAlpha=1;
+      }
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function render() {
   liteFX = touchDevice.matches && worldNow() === 'sea';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3398,6 +3571,7 @@ function render() {
   ctx.beginPath(); ctx.moveTo(0, cTop); ctx.lineTo(W, cTop); ctx.moveTo(0, cBot); ctx.lineTo(W, cBot); ctx.stroke();
   }
 
+  drawTube(world, sceneryScroll, hue);
   if(world==='sea')drawCurrents();
   if(world==='nightmare')drawNightmareGhost();
   drawZeroZones();
@@ -3580,7 +3754,9 @@ function render() {
   if (state === 'play') {
     ctx.save();
     if (vertical) ctx.translate(0, hudShift);   // upright: score at the bottom, away from the player at the top
-    if(EXTRA_WORLDS[world]){const hw=daily?330:260;factoryPanel(W/2-hw/2,5,hw,72,'rgba(13,28,43,.68)',10);}
+    // Keep the moving tube joints behind a stable score and stage panel.
+    const hw = daily || practiceWorld ? 330 : 260;
+    factoryPanel(W/2-hw/2, 5, hw, 72, 'rgba(13,28,43,.76)', 10);
     ctx.font = `900 ${44 + scorePop * 16}px system-ui, sans-serif`;
     glow(main, 20); ctx.fillStyle = '#fff';
     ctx.fillText(score, W / 2, 36);
