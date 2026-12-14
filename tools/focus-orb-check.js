@@ -102,6 +102,91 @@ function checks() {
     collect(); const oldVertical = vertical; vertical = true;
     try { render(); } finally { vertical = oldVertical; }
   });
+  test('Deep Sea shows the family, wreck and ray without changing the run', () => {
+    const oldTime=t, oldVertical=vertical, oldLite=liteFX;
+    const whale=seaWhale, wreck=seaWreck, ray=seaRay, seen=[];
+    try {
+      settings.reducedMotion=false; collect(3);
+      seaWhale=(...args)=>{seen.push(args[4]?'calf':'whale');whale(...args);};
+      seaWreck=(...args)=>{seen.push('wreck');wreck(...args);};
+      seaRay=(...args)=>{seen.push('ray');ray(...args);};
+      const run=()=>JSON.stringify([genSeed,beatPos,score,progress,hh,push,player,obs,orbs,currents]);
+      const before=run();
+      for(const upright of [false,true]) {
+        vertical=upright; liteFX=upright;
+        for(const age of [2,12,18]){
+          t=stageT0+age;
+          seaPanorama(age*400);
+          seaGlass(age*400,'#59deff',0);
+        }
+      }
+      for(const name of ['calf','whale','wreck','ray']) assert(seen.includes(name),'missing '+name);
+      assert(before===run(),'scenery altered the run');
+    } finally {
+      t=oldTime; vertical=oldVertical; liteFX=oldLite;
+      seaWhale=whale; seaWreck=wreck; seaRay=ray;
+    }
+  });
+  test('Deep Sea glass follows orb recovery without moving the ocean', () => {
+    collect(3);
+    const ellipse=ctx.ellipse, radii=[];
+    ctx.ellipse=function(x,y,rx,ry,...args){
+      if(ry>100) radii.push(ry);
+      return ellipse.call(this,x,y,rx,ry,...args);
+    };
+    try {
+      const before=hh; update(.1);
+      seaGlass(0,'#59deff',0);
+      assert(hh>before && radii.length && radii.every(r=>Math.abs(r-hh)<1e-6),'glass radius is out of sync');
+      const calls=[], original=seaWhale;
+      try {
+        seaWhale=(...args)=>calls.push(args);
+        seaPanorama(0); hh=80; cTop=CY-hh; cBot=CY+hh; seaPanorama(0);
+        assert(calls.length===4 && JSON.stringify(calls.slice(0,2))===JSON.stringify(calls.slice(2)),'whales moved with the gap');
+      } finally { seaWhale=original; }
+    } finally { ctx.ellipse=ellipse; }
+  });
+  test('Reduced motion holds the Deep Sea panorama still', () => {
+    const oldTime=t, original=seaWhale, snapshots=[];
+    try {
+      settings.reducedMotion=true; collect(3);
+      seaWhale=(...args)=>snapshots.push(args);
+      render(); t+=15; render();
+      assert(snapshots.length===4 && JSON.stringify(snapshots.slice(0,2))===JSON.stringify(snapshots.slice(2)),'whales moved');
+    } finally { seaWhale=original; settings.reducedMotion=false; t=oldTime; }
+  });
+  test('Deep Sea renders both layouts down to the crush limit', () => {
+    const wasVertical=vertical, oldTime=t;
+    try {
+      collect(3);
+      for(const upright of [false,true]) {
+        vertical=upright;
+        for(const size of [HH0,77,PS/2+2]) {
+          hh=size; cTop=CY-hh; cBot=CY+hh; player.y=cBot-PS;
+          t=stageT0+12; render();
+        }
+      }
+    } finally { vertical=wasVertical; t=oldTime; }
+  });
+  test('Deep Sea currents keep both directions visible', () => {
+    collect(3);
+    const saved=currents, oldVertical=vertical, text=ctx.fillText, labels=[];
+    try {
+      currents=[{b:beatPos,wb:1,dir:-1},{b:beatPos+1,wb:1,dir:1}];
+      ctx.fillText=(s)=>labels.push(s);
+      vertical=false; drawCurrents(); vertical=true; drawCurrents();
+      for (const s of ['RISING CURRENT','FALLING CURRENT','CURRENT ←','CURRENT →'])
+        assert(labels.includes(s),'missing label '+s);
+    } finally { ctx.fillText=text; vertical=oldVertical; currents=saved; }
+  });
+  test('Deep Sea practice retries on the same stage with a fresh dive', () => {
+    const oldPractice=practiceWorld;
+    try {
+      startPractice(3); t+=11;
+      state='dead'; deadT=1; cv.focus(); key('Space');
+      assert(state==='play' && worldNow()==='sea' && stageT0===t && hh===HH0,'retry failed');
+    } finally { practiceWorld=oldPractice; }
+  });
   // Leave a frozen representative pickup for visual review.
   settings.reducedMotion = false; setPond(false); collect(); update(0.12); render();
   const report = document.createElement('section'); report.id = 'qa-report';
